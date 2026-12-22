@@ -18,20 +18,28 @@ Les tâches de chaque phase partent sur la fiche pm (`pm show ia-oncologie`) qua
 
 ## Phase 1 — Données (semaines 1-2)
 
-| Id | Tâche | Qui | Taille |
-|---|---|---|---|
-| T10 | Lire licences et conditions d'accès de BraTS, MSD, LIDC-IDRI, CAMELYON16, CPTAC ; noter dans `docs/donnees.md` ce qui demande une inscription ou un accord | @ia | M |
-| T11 | S'inscrire aux jeux qui l'exigent (Synapse pour BraTS, accords TCIA) | @toi | S |
-| T12 | Créer l'environnement Python (PyTorch, MONAI, TorchIO, SimpleITK, NiBabel) et figer les versions | @ia | S |
-| T13 | Télécharger MSD Liver et MSD Brain (accès libre) dans `data/raw/` | @ia | M |
-| T14 | Télécharger BraTS une fois l'accès obtenu | @attente(inscription BraTS) | M |
-| T15 | Télécharger LIDC-IDRI (TCIA) | @ia | M |
-| T16 | Scripts de conversion DICOM → NIfTI, contrôle d'orientation et d'espacement | @ia | M |
-| T17 | Splits 70/15/15 par patient, fixés dans `data/splits/`, avec un test qui refuse un patient présent dans deux splits | @ia | S |
-| T18 | Statistiques des jeux : volumes, espacements, classes, déséquilibre, taille des tumeurs | @ia | M |
-| T19a | Archives Drive des jeux (skill drive-data-archives, montage d'ECV) : une archive tar par jeu dans `MyDrive/OncoImaging/data/`, `tools/get_datasets.sh`, envoi par rclone (remote `gdrive`) | @ia | M |
-| T19b | Gabarit de notebook Colab : clone du dépôt, archive lue depuis le Drive monté puis extraite sur le disque local, reprise d'entraînement (modèle, optimiseur, scheduler, epoch, config), sorties synchronisées vers `MyDrive/OncoImaging/runs/` | @ia | M |
-| T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S |
+État au 22/12/2026 (branche `phase-1-donnees`) : compte rendu dans
+[rapports/phase-1.md](rapports/phase-1.md).
+
+| Id | Tâche | Qui | Taille | État |
+|---|---|---|---|---|
+| T10 | Lire licences et conditions d'accès de BraTS, MSD, LIDC-IDRI, CAMELYON16, CPTAC ; noter dans `docs/donnees.md` ce qui demande une inscription ou un accord | @ia | M | fait |
+| T11 | Obtenir l'accès à BraTS 2021 : compte Synapse + acceptation des conditions + jeton dans `~/.synapseConfig` (recommandé, ~13 Go), ou client IBM Aspera pour la copie TCIA (142 Go) ; voir [donnees.md](donnees.md) | @toi | S | à faire |
+| T12 | Créer l'environnement Python (PyTorch, MONAI, TorchIO, SimpleITK, NiBabel) et figer les versions | @ia | S | fait (torch 2.15.0 : MONAI 1.6.2 casse avec 2.16) |
+| T13 | Télécharger MSD Liver et MSD Brain (accès libre) dans `data/raw/` | @ia | M | en file de calcul (c867, 2103) |
+| T14 | Télécharger BraTS une fois l'accès obtenu | @attente(inscription BraTS) | M | |
+| T15 | Télécharger LIDC-IDRI (TCIA) | @ia | M | script fait, 2 séries sur 1 018 ; le reste en file (14e8, ~20 h) |
+| T16 | Scripts de conversion DICOM → NIfTI, contrôle d'orientation et d'espacement | @ia | M | fait ; vérifié sur 2 scanners réels |
+| T17 | Splits 70/15/15 par patient, fixés dans `data/splits/`, avec un test qui refuse un patient présent dans deux splits | @ia | S | fait (MSD Brain, MSD Liver, LIDC) |
+| T18 | Statistiques des jeux : volumes, espacements, classes, déséquilibre, taille des tumeurs | @ia | M | outil fait ; LIDC (annotations) fait ; images MSD et LIDC après les téléchargements |
+| T19a | Archives Drive des jeux (skill drive-data-archives, montage d'ECV) : une archive tar par jeu dans `MyDrive/OncoImaging/data/`, `tools/get_datasets.sh`, envoi par rclone (remote `gdrive`) | @ia | M | fait ; envoi de msd_brain en fin de chaîne c867 |
+| T19b | Gabarit de notebook Colab : clone du dépôt, archive lue depuis le Drive monté puis extraite sur le disque local, reprise d'entraînement (modèle, optimiseur, scheduler, epoch, config), sorties synchronisées vers `MyDrive/OncoImaging/runs/` | @ia | M | fait ; exécuté en local (jeu synthétique, arrêt puis reprise) |
+| T19c | Lire les résultats des chaînes c867, 2103, 14e8 (`pm job log`), committer `docs/stats/` régénéré, relever les problèmes de géométrie de `conversion.csv`, dater l'envoi Drive dans `data-drive.md` | @ia | S | après les tâches en file |
+| T19d | Essai local du notebook sur un petit échantillon réel (`ONCO_DATASET=msd_brain ONCO_MAX_CASES=4`) | @ia | S | après c867 |
+| T19e | Place sur le Drive (23 Go libres) : MSD Liver (29 Go) et LIDC converti (~50 Go) n'y tiennent pas. Choisir : plus d'espace, version réduite de LIDC pour Colab (rééchantillonnée, recadrée), ou LIDC entraîné ailleurs ; MSD Liver se télécharge directement sur Colab | @toi | S | à décider |
+| T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `ONCO_REV=phase-1-donnees` ou `main` après fusion) : montage du Drive, extraction de msd_brain, arrêt et reprise ; demande que la branche soit poussée | @toi | S | après T19 et c867 |
+| T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) et `splits.check_disjoint`, avant tout usage conjoint | @ia | M | après T14 |
+| T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S | à faire |
 
 Livrable : pipeline de données reproductible.
 

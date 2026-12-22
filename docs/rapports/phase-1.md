@@ -1,0 +1,138 @@
+# Phase 1 — Données : compte rendu
+
+22/12/2026, branche `phase-1-donnees` (non poussée, non fusionnée). Tâches T10 à T19b ; T19 (relecture)
+revient à Léonard. Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
+
+## En bref
+
+- Le code de la chaîne de données est écrit et testé : environnement figé, téléchargements (MSD, LIDC),
+  conversion DICOM → NIfTI RAS avec contrôle de géométrie, splits par patient, statistiques, archives
+  Drive, gabarit de notebook Colab avec reprise. **39 tests passent** (`.venv/bin/python -m pytest`,
+  données synthétiques, ~40 s).
+- Les splits des trois jeux sont **fixés et versionnés** (`data/splits/`), alors qu'aucun jeu n'est encore
+  complet en local : les listes de cas viennent de `dataset.json` (lu en tête des tars MSD) et de la base
+  d'annotations pylidc (LIDC).
+- Les téléchargements sont **en file de calcul** : la ligne plafonne à 1-4 Mo/s, d'où des heures pour MSD
+  et environ 20 h pour LIDC (128 Go). Rien n'a encore été envoyé sur le Drive.
+- Trois choses attendent Léonard : l'accès à BraTS (T11), la place sur le Drive (T19e), la session Colab
+  (T19f).
+
+## Jeux de données
+
+| Jeu | Licence, accès | En local | Sur le Drive | Split |
+|---|---|---|---|---|
+| MSD Task01 BrainTumour | CC BY-SA 4.0, libre | non : chaîne c867 en file | après c867 (7,6 Go, tient) | fixé : 484 patients |
+| MSD Task03 Liver | CC BY-SA 4.0, libre | non : chaîne 2103 en file | non prévu (29 Go > 23 Go libres) ; Colab le télécharge directement | fixé : 131 patients |
+| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; chaîne 14e8 en file | non prévu (~50 Go converti) : décision T19e | fixé : 1 010 patients, 1 018 scans |
+| BraTS 2021 | Synapse (compte + accord, CC BY-NC) ou TCIA (CC BY 4.0, IBM Aspera) | non : accès à obtenir (T11) | — | — |
+| CAMELYON16, CPTAC, Duke | CC0 ; CC BY 4.0 ; CC BY-NC 4.0 | non (phases 4, priorité basse) | — | — |
+
+Détail des licences, citations et pièges : [docs/donnees.md](../donnees.md). Deux pièges à retenir :
+
+- **MSD Brain reprend des patients de BraTS 2016-2017**, donc présents dans BraTS 2021 : ne pas entraîner
+  sur l'un et tester sur l'autre sans table de correspondance (T19g). Ses labels (1 œdème, 2 non rehaussé,
+  3 rehaussé) ne sont pas ceux de BraTS (1 nécrose, 2 œdème, 4 rehaussé).
+- **LIDC : 8 patients ont deux scanners** ; le découpage les garde ensemble.
+
+## Splits (T17)
+
+70/15/15 **par patient**, graine 20261222, par plus forts restes. Les patients sont attribués dans un
+ordre tiré de la liste triée : relancer donne le même split. `scripts/make_splits.py` refuse de réécrire un
+split fixé, et s'arrête si la liste des cas a changé (empreinte dans le `.json`).
+
+| Jeu | Train | Val | Test | Strates |
+|---|---|---|---|---|
+| msd_brain | 339 | 73 | 72 | — |
+| msd_liver | 92 | 20 | 19 | — |
+| lidc (patients) | 708 (711 scans) | 151 (155) | 151 (152) | avec nodule : 613 / 131 / 131 ; sans : 95 / 20 / 20 |
+
+Contrôles : `check_no_leak` lève une erreur si un patient a des cas dans deux splits ; le test
+`test_fixed_splits_have_no_leak` le lance sur chaque fichier de `data/splits/` et vérifie les proportions.
+Le test `test_check_no_leak_refuses_patient_in_two_splits` construit une fuite et vérifie qu'elle est
+refusée. Les cas `imagesTs` de MSD (sans label publié) restent hors split.
+
+## Volumes et statistiques (T18)
+
+LIDC-IDRI, d'après la base pylidc ([docs/stats/lidc.md](../stats/lidc.md), par split) :
+
+- 1 018 scans ; épaisseur de coupe médiane 2 mm (0,6 à 5) ; pixel 0,70 mm (0,46 à 0,98) ; 204 coupes en
+  médiane (65 à 764) ; produit de contraste dans 31 % des scans.
+- 2 651 nodules annotés (≥ 3 mm), 2 par scan en médiane (0 à 23) ; 135 scans sans nodule.
+- Diamètre médian 7,8 mm [6,1 ; 11,1], volume médian 120 mm³ ; malignité médiane ≥ 4 pour 377 nodules,
+  ≤ 2 pour 875, 3 (indéterminé) pour 956.
+- Accord entre lecteurs : 34 % des nodules tracés par les 4 radiologues, **29 % par un seul**. 14 groupes
+  ont plus de 4 annotations, donc des nodules voisins fusionnés par le regroupement de pylidc.
+- Déséquilibre (2 scanners convertis) : un voxel de nodule pour environ 5 500 voxels.
+- HU minimales à −2 048 et −3 024 : remplissage hors du champ de vue, à écrêter (fenêtre du gabarit :
+  −1 000 à 400 HU).
+
+MSD et le reste de LIDC : les tableaux (géométrie, intensités, voxels par classe, volumes tumoraux en mL,
+nombre de lésions par composantes connexes, plus grande lésion, déséquilibre) seront produits en fin de
+chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
+
+## Conversion DICOM → NIfTI (T16)
+
+- `series_geometry` signale coupes manquantes, positions dupliquées, espacement irrégulier, statif incliné
+  et orientation non orthonormée. Chaque cas est testé sur une série DICOM synthétique.
+- Sortie orientée RAS (vérifié avec nibabel), CT en HU int16, masques de consensus (≥ 50 % des lecteurs)
+  et masques d'instances (un numéro par nodule) sur la même grille.
+- **Vérifié sur 2 scanners réels** (LIDC-IDRI-0001 et 0002) : les centres des masques tombent à 1-2 mm de
+  ceux de pylidc en coordonnées monde. Le masque de 0001 porte une HU médiane de 24 (nodule solide) ; le
+  masque transposé tombe dans le poumon (−861 HU), donc les axes ne sont pas inversés.
+
+## Drive et Colab (T19a, T19b)
+
+- Montage du skill drive-data-archives : `tools/get_datasets.sh` (check, download, pack, unpack, push,
+  pull), `onco.drive_data` (prepare_data, PeriodicSync, restore_outputs), `make harvest`. Ajouté au
+  montage : téléchargement direct MSD avec contrôle MD5 et du nombre de cas, refus d'un envoi qui
+  dépasse 90 % de la place libre. Doc : [docs/data-drive.md](../data-drive.md).
+- **Testé** : aller-retour pack/unpack, liens suivis, `prepare_data` par un Drive simulé (tests). Accès
+  rclone réel : dossiers `OncoImaging/data` et `OncoImaging/runs` créés, `README.txt` déposé (dossier
+  privé, non partagé), place libre lue (24,8 Go).
+- **Pas encore testé** : l'envoi réel d'une archive (msd_brain, fin de la chaîne c867) et tout ce qui
+  se passe sur Colab.
+- Gabarit `notebooks/colab_template.ipynb`, généré par `tools/build_notebooks.py`. Il clone le dépôt,
+  monte le Drive, restaure les sorties et extrait le jeu sur le disque local. Il entraîne un 3D U-Net MONAI
+  avec un checkpoint par epoch : modèle, optimiseur, scheduler, GradScaler, epoch, config, générateurs
+  aléatoires, identifiant MLflow. Les sorties sont copiées sur le Drive toutes les 10 min.
+- **Exécuté en local** sur le jeu synthétique : arrêt après 1 epoch, puis relance qui reprend à
+  l'epoch 2 avec le même run MLflow (test `test_notebook_runs_locally_and_resumes`). Une config modifiée
+  (hors nombre d'epochs) est refusée à la reprise. L'essai sur un petit échantillon réel attend les
+  données (T19d).
+
+## Tâches en file de calcul
+
+| Tâche | Contenu | Départ prévu | Journal |
+|---|---|---|---|
+| c867 | MSD Brain : téléchargement, contrôle du split, statistiques, envoi Drive | 23/12 vers 05:12 | `data/logs/prepare_msd_brain.log` |
+| 2103 | MSD Liver : téléchargement, contrôle du split, statistiques | 23/12 vers 09:54 | `data/logs/prepare_msd_liver.log` |
+| 14e8 | LIDC : téléchargement (~20 h), conversion, statistiques | 23/12 vers 05:12, fin ~24/12 | `data/logs/prepare_lidc.log` |
+
+Ces tâches tournent dans la copie de travail : **la branche `phase-1-donnees` doit rester active**
+jusqu'à leur fin. Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
+`pm job retry <id>`. Les statistiques régénérées (`docs/stats/`) seront à committer (T19c).
+
+## Choix faits en route (à relire)
+
+- `data/splits/` est suivi par git (exception dans `.gitignore`). Il ne contient que des identifiants de
+  cas publics, et les splits doivent être fixes et visibles sur Colab.
+- PyTorch figé en 2.15.0 : MONAI 1.6.2 ne s'importe pas avec torch 2.16. Le notebook revient à la 2.15
+  sur Colab si besoin.
+- pylidc 0.2.3 utilise des alias numpy retirés : ils sont fournis à ses seuls modules, sans toucher au
+  numpy global.
+- LIDC : identifiant de cas = patient + empreinte de la série (`LIDC-IDRI-0001_718b6593`). Strate du
+  split = présence d'au moins un nodule annoté.
+- Pas de fichier LICENSE dans le dépôt : le champ licence est absent de `pyproject.toml`.
+
+## Ce qui attend Léonard
+
+1. **T11 — accès à BraTS 2021** : compte Synapse, acceptation des conditions, jeton dans
+   `~/.synapseConfig` (recommandé, ~13 Go) ; ou installer IBM Aspera pour la copie TCIA (142 Go).
+2. **T19e — place sur le Drive** (23 Go libres) : MSD Liver et LIDC converti n'y tiennent pas. Choisir
+   entre plus d'espace, une version réduite de LIDC pour Colab, ou entraîner LIDC ailleurs.
+3. **T19f — session Colab** : après le push de la branche (ou la fusion), ouvrir
+   `notebooks/colab_template.ipynb` sur Colab avec un GPU. Mettre `REV = "phase-1-donnees"` dans la
+   cellule de préparation, `DATASET = "msd_brain"` une fois l'archive sur le Drive, puis vérifier le
+   montage, l'extraction, l'arrêt et la reprise.
+4. **T19 — relecture** de la branche avant la phase 2, puis push et fusion.
+5. Choisir une licence pour le dépôt public (aucune aujourd'hui).
