@@ -18,7 +18,7 @@ Règles communes au projet :
 | MSD Task01 BrainTumour | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 7,6 Go | split fixé ; téléchargement en file de calcul |
 | MSD Task03 Liver | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 28,9 Go | split fixé ; téléchargement en file de calcul |
 | LIDC-IDRI | CC BY 3.0 | libre, sans compte (API TCIA) | 128 Go (CT seuls) | split fixé ; 2 séries sur 1 018 ; reste en file |
-| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | compte et jeton faits ; adhésion à l'équipe des participants à faire (T11) |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | compte, jeton et équipe 2021 faits ; données 2021 archivées, accord du dossier BraTS 2023 à accepter (T11) |
 | CAMELYON16 | CC0 1.0 | libre, sans compte (AWS) | ~900 Go | phase 4 (T45), rien de téléchargé |
 | CPTAC (ex. CPTAC-LUAD) | CC BY 4.0 (v13, images) | libre (TCIA) ; clinique sur PDC/GDC | LUAD : 45 Go radiologie, 431 Go lames | phase 4 (T40), rien de téléchargé |
 | Duke-Breast-Cancer-MRI | **CC BY-NC 4.0** | libre (TCIA) | 369 Go | priorité basse, rien de téléchargé |
@@ -107,6 +107,13 @@ Conditions publiées sur la page « Rules & Resources » du projet Synapse BraTS
 
 ### Accès aux données sur Synapse (lu le 22/12/2026 avec un compte)
 
+**Mise à jour du 22/12 : la page BraTS 2021 est archivée et ses données ne se téléchargent plus**,
+même pour un membre de l'équipe ci-dessous (vérifié). La cohorte est reprise dans **BraTS 2023 –
+Adult Glioma** (syn51156910) : accord du dossier de données à accepter, licence **CC BY-NC 4.0**,
+phrase de remerciement propre à BraTS 2023, partage du nom d'utilisateur Synapse avec les
+organisateurs. Textes complets : [brats2021-synapse.md](brats2021-synapse.md). La suite de cette
+section décrit la voie 2021, gardée pour mémoire.
+
 Le dossier de données (syn25829070) n'est lisible que par les membres de l'équipe **« BraTS 2021
 Participants Staging »** (équipe 3427584, adhésion libre). Pour la rejoindre, il faut accepter deux
 accords, sans certification Synapse ni profil validé. Aucun des deux ne nomme de licence (CC BY-NC
@@ -144,10 +151,11 @@ Accord 9605390, texte affiché :
 Effet pour ce projet : la clause « Data Use » vise l'algorithme soumis au classement du défi ; le
 projet ne soumet rien au classement. L'embargo porte sur les résultats d'ensemble du défi.
 
-Téléchargement, une fois membre de l'équipe : `tools/get_datasets.sh download brats2021`. Le script
-`scripts/download_brats.py` cherche `BraTS2021_Training_Data.tar` dans le dossier de données
-(`--list` affiche son contenu), le télécharge avec contrôle MD5, puis chaque cas est vérifié
-(4 modalités et la segmentation, 1 251 cas) avant le témoin `raw/brats2021/.complete`. Le jeton
+Téléchargement, une fois l'accord BraTS 2023 accepté : `tools/get_datasets.sh download brats2021`.
+Le script `scripts/download_brats.py` cherche dans le dossier de données BraTS 2023 (`--list` affiche
+son contenu) l'archive d'entraînement GLI et la table de correspondance avec BraTS 2017, les
+télécharge avec contrôle MD5, puis chaque cas est vérifié (4 modalités et la segmentation,
+1 251 cas) avant le témoin `raw/brats2021/.complete`. Le jeton
 reste dans `~/.synapseConfig` (ou `SYNAPSE_AUTH_TOKEN`), jamais dans le dépôt.
 
 ## CAMELYON16 (phase 4)
@@ -179,7 +187,7 @@ reste dans `~/.synapseConfig` (ou `SYNAPSE_AUTH_TOKEN`), jamais dans le dépôt.
 
 | Jeu | Ce qu'il faut | Qui |
 |---|---|---|
-| BraTS 2021 (Synapse, voie retenue) | compte Synapse, jeton personnel dans `~/.synapseConfig` (faits le 22/12) ; adhésion à l'équipe « BraTS 2021 Participants Staging » avec ses deux accords | Léonard (T11) |
+| BraTS 2021 (Synapse, voie retenue) | compte Synapse, jeton personnel dans `~/.synapseConfig`, équipe « BraTS 2021 Participants Staging » (faits le 22/12) ; accord du dossier de données BraTS 2023 (CC BY-NC) | Léonard (T11) |
 | BraTS 2021 (TCIA, voie écartée) | client IBM Aspera, téléchargement depuis le navigateur | — |
 | CPTAC, données génomiques contrôlées | demande dbGaP | non requis |
 | MSD, LIDC-IDRI, CAMELYON16, CPTAC images, Duke | rien (accès libre) | — |
