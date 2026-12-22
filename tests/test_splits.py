@@ -62,6 +62,14 @@ def test_check_no_leak_refuses_unknown_split():
         check_no_leak(pd.DataFrame({"case_id": ["a"], "patient_id": ["p"], "split": ["dev"]}))
 
 
+
+def test_load_split_refuses_empty_patient_id(tmp_path: Path):
+    """Une cellule patient_id vide (lue comme "" par load_split) n'est pas un patient."""
+    path = tmp_path / "s.csv"
+    path.write_text("case_id,patient_id,split,stratum\na,,train,all\nb,,train,all\n")
+    with pytest.raises(SplitLeakError, match="patient_id manquant"):
+        load_split(path)
+
 def test_check_disjoint_across_datasets():
     a = pd.DataFrame({"case_id": ["x"], "patient_id": ["MSD_1"], "split": ["train"]})
     b = pd.DataFrame({"case_id": ["y"], "patient_id": ["BRATS21_9"], "split": ["test"]})

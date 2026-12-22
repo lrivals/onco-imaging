@@ -81,12 +81,12 @@ def build_split(cases: pd.DataFrame, ratios: Mapping[str, float], seed: int) -> 
 
 
 def check_no_leak(df: pd.DataFrame) -> None:
-    """Lève SplitLeakError si un patient a des cas dans plusieurs splits, ou si un split est
-    inconnu ou vide de patient."""
+    """Lève SplitLeakError si un patient a des cas dans plusieurs splits, si un split est
+    inconnu, ou si un patient_id manque (NaN ou chaîne vide, selon la lecture du csv)."""
     unknown = set(df["split"].astype(str)) - set(SPLITS)
     if unknown:
         raise SplitLeakError(f"split inconnu : {sorted(unknown)}")
-    if df["patient_id"].isna().any():
+    if df["patient_id"].isna().any() or df["patient_id"].astype(str).str.strip().eq("").any():
         raise SplitLeakError("patient_id manquant")
     n = df.groupby("patient_id")["split"].nunique()
     leaked = sorted(n[n > 1].index)
