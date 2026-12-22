@@ -1,30 +1,34 @@
 # Phase 1 — Données : compte rendu
 
-22/12/2026, branche `phase-1-donnees` (non poussée, non fusionnée). Tâches T10 à T19b ; T19 (relecture)
-revient à Léonard. Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
+22/12/2026, branche `phase-1-donnees`, poussée sur GitHub avec une pull request vers `main` (non
+fusionnée : la fusion revient à Léonard). Tâches T10 à T19e ; relecture de la branche faite (voir
+« Relecture »). Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
 
 ## En bref
 
 - Le code de la chaîne de données est écrit et testé : environnement figé, téléchargements (MSD, LIDC),
   conversion DICOM → NIfTI RAS avec contrôle de géométrie, splits par patient, statistiques, archives
-  Drive, gabarit de notebook Colab avec reprise. **39 tests passent** (`.venv/bin/python -m pytest`,
-  données synthétiques, ~40 s).
+  Drive, gabarit de notebook Colab avec reprise. **46 tests passent** (`.venv/bin/python -m pytest`,
+  données synthétiques, ~1 min), dont 7 ajoutés par la relecture.
 - Les splits des trois jeux sont **fixés et versionnés** (`data/splits/`), alors qu'aucun jeu n'est encore
   complet en local : les listes de cas viennent de `dataset.json` (lu en tête des tars MSD) et de la base
   d'annotations pylidc (LIDC).
-- Les téléchargements sont **en file de calcul** : la ligne plafonne à 1-4 Mo/s, d'où des heures pour MSD
-  et environ 20 h pour LIDC (128 Go). Rien n'a encore été envoyé sur le Drive.
-- Trois choses attendent Léonard : l'accès à BraTS (T11), la place sur le Drive (T19e), la session Colab
-  (T19f).
+- Les téléchargements sont **en file de calcul** et n'avaient pas démarré le 22/12 à 11:35 (départ prévu
+  le 23/12 vers 05:12) : la ligne plafonne à 1-4 Mo/s, d'où des heures pour MSD et environ 20 h pour
+  LIDC (128 Go). Rien n'a encore été envoyé sur le Drive ; les statistiques MSD et l'essai sur données
+  réelles (T19c, T19d) suivront.
+- Décisions du 22/12 : BraTS 2021 par Synapse ; LIDC hors Colab pour l'instant ; MSD Liver téléchargé
+  directement sur Colab (T19e).
+- Attendent Léonard : le compte Synapse (T11), la session Colab (T19f), la fusion de la pull request.
 
 ## Jeux de données
 
 | Jeu | Licence, accès | En local | Sur le Drive | Split |
 |---|---|---|---|---|
 | MSD Task01 BrainTumour | CC BY-SA 4.0, libre | non : chaîne c867 en file | après c867 (7,6 Go, tient) | fixé : 484 patients |
-| MSD Task03 Liver | CC BY-SA 4.0, libre | non : chaîne 2103 en file | non prévu (29 Go > 23 Go libres) ; Colab le télécharge directement | fixé : 131 patients |
-| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; chaîne 14e8 en file | non prévu (~50 Go converti) : décision T19e | fixé : 1 010 patients, 1 018 scans |
-| BraTS 2021 | Synapse (compte + accord, CC BY-NC) ou TCIA (CC BY 4.0, IBM Aspera) | non : accès à obtenir (T11) | — | — |
+| MSD Task03 Liver | CC BY-SA 4.0, libre | non : chaîne 2103 en file | jamais (T19e) : Colab le télécharge directement du miroir AWS | fixé : 131 patients |
+| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; chaîne 14e8 en file | non (T19e) : LIDC reste hors Colab, lieu d'entraînement choisi en phase 2 | fixé : 1 010 patients, 1 018 scans |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés | non : compte Synapse à créer (T11) | — | — (après T19g) |
 | CAMELYON16, CPTAC, Duke | CC0 ; CC BY 4.0 ; CC BY-NC 4.0 | non (phases 4, priorité basse) | — | — |
 
 Détail des licences, citations et pièges : [docs/donnees.md](../donnees.md). Deux pièges à retenir :
@@ -90,7 +94,9 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
   rclone réel : dossiers `OncoImaging/data` et `OncoImaging/runs` créés, `README.txt` déposé (dossier
   privé, non partagé), place libre lue (24,8 Go).
 - **Pas encore testé** : l'envoi réel d'une archive (msd_brain, fin de la chaîne c867) et tout ce qui
-  se passe sur Colab.
+  se passe sur Colab (T19f).
+- Décision T19e (22/12) : pas d'archive LIDC sur le Drive ; MSD Liver ne passe pas par le Drive, Colab
+  le télécharge depuis le miroir AWS (`prepare_data`, MD5 vérifié).
 - Gabarit `notebooks/colab_template.ipynb`, généré par `tools/build_notebooks.py`. Il clone le dépôt,
   monte le Drive, restaure les sorties et extrait le jeu sur le disque local. Il entraîne un 3D U-Net MONAI
   avec un checkpoint par epoch : modèle, optimiseur, scheduler, GradScaler, epoch, config, générateurs
@@ -124,15 +130,49 @@ relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à co
   split = présence d'au moins un nodule annoté.
 - Pas de fichier LICENSE dans le dépôt : le champ licence est absent de `pyproject.toml`.
 
+## BraTS 2021 (T11, T14, T19g)
+
+- Voie Synapse retenue le 22/12. `~/.synapseConfig` absent ce jour-là : rien de téléchargé, le cas
+  `download brats2021` de `tools/get_datasets.sh` sera écrit quand le jeton sera là (il demande l'accès
+  pour être vérifié).
+- Conditions publiques lues sur le wiki du projet Synapse (phrase de remerciement mot pour mot,
+  citations, usage non commercial) : [docs/donnees.md](../donnees.md). L'accord des dossiers de données
+  ne se lit qu'une fois connecté : à recopier lors de l'acceptation.
+- T19g (correspondance MSD Brain ↔ BraTS 2021, puis split BraTS par patient aligné sur
+  `data/splits/msd_brain.csv`) attend les données. Le gabarit refuse déjà les labels BraTS non
+  contigus (0, 1, 2, 4) : à renuméroter avant l'entraînement.
+
+## Relecture de la branche (T19)
+
+`git diff main...phase-1-donnees` relu en entier : un commit par correction, chacune avec un test qui
+échouait avant.
+
+| Défaut | Effet | Correction |
+|---|---|---|
+| `get_datasets.sh` : fonctions appelées sous `cmd \|\| status=1`, donc sans `set -e` | un MD5 faux ou un contrôle du nombre de cas en échec écrivait quand même le témoin `.complete` (vérifié : code 0 et témoin écrit) ; `pack` renommait un tar incomplet | `\|\| return 1` à chaque étape ; tests avec un faux tar servi en local |
+| LIDC, masques non placés | le scanner était écrit avec des labels vides et compté comme converti : il serait entré dans l'entraînement comme un scanner sans nodule | `lidc.excluded_cases` (lit `conversion.csv`) ; entraînement et statistiques les écartent |
+| LIDC, volume en z décroissant | tolérance de correspondance négative : tous les masques refusés (« écart 0.00 mm ») | valeur absolue |
+| Reprise avec plus d'epochs | le cosinus gardait l'ancien terme : le taux remontait à 0,001 | terme et taux recalés sur le nouveau total |
+| `patient_id` vide dans un split | lu comme `""`, accepté comme un patient commun | refusé par `check_no_leak` |
+| Labels non contigus (BraTS) | erreur obscure de one-hot dans MONAI | refus avec la marche à suivre |
+| Notebook relancé dans la même session Colab | un correctif poussé entre-temps n'était pas pris | extraction depuis `origin/<REV>` |
+
+Vérifié aussi, sans défaut trouvé : découpage par patient et empreinte des splits, contrôle de
+géométrie DICOM, ordre des coupes lu par SimpleITK, reprise des téléchargements LIDC, checkpoint
+atomique. Hygiène du dépôt public : aucune donnée d'image, aucun jeton, aucun chemin personnel dans
+les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors de git.
+
 ## Ce qui attend Léonard
 
-1. **T11 — accès à BraTS 2021** : compte Synapse, acceptation des conditions, jeton dans
-   `~/.synapseConfig` (recommandé, ~13 Go) ; ou installer IBM Aspera pour la copie TCIA (142 Go).
-2. **T19e — place sur le Drive** (23 Go libres) : MSD Liver et LIDC converti n'y tiennent pas. Choisir
-   entre plus d'espace, une version réduite de LIDC pour Colab, ou entraîner LIDC ailleurs.
-3. **T19f — session Colab** : après le push de la branche (ou la fusion), ouvrir
-   `notebooks/colab_template.ipynb` sur Colab avec un GPU. Mettre `REV = "phase-1-donnees"` dans la
-   cellule de préparation, `DATASET = "msd_brain"` une fois l'archive sur le Drive, puis vérifier le
-   montage, l'extraction, l'arrêt et la reprise.
-4. **T19 — relecture** de la branche avant la phase 2, puis push et fusion.
-5. Choisir une licence pour le dépôt public (aucune aujourd'hui).
+1. **T11 — compte Synapse** : créer le compte, accepter les conditions du projet BraTS 2021, mettre le
+   jeton personnel dans `~/.synapseConfig`. Ensuite : téléchargement de la segmentation (~13 Go), puis
+   T19g.
+2. **T19f — session Colab** : ouvrir
+   <https://colab.research.google.com/github/lrivals/onco-imaging/blob/phase-1-donnees/notebooks/colab_template.ipynb>
+   avec un GPU, mettre `REV = "phase-1-donnees"` et `DATASET = "msd_brain"` dans la cellule de
+   préparation, tout exécuter, interrompre pendant l'entraînement, relancer, et vérifier que
+   l'entraînement reprend après la dernière epoch et que `experiments/<RUN>` apparaît dans
+   `MyDrive/OncoImaging/runs/`. Demande que l'archive msd_brain soit sur le Drive (fin de la chaîne
+   c867, 23/12).
+3. **T19 — fusion** de la pull request vers `main`, après relecture.
+4. Choisir une licence pour le dépôt public (aucune aujourd'hui).
