@@ -10,7 +10,8 @@ ailleurs.
 
 Chaque fichier est cherché par son nom dans le dossier de données, téléchargé dans un dossier
 temporaire (MD5 vérifié par synapseclient), puis renommé : un fichier présent est complet. Relancé,
-le script ne retélécharge pas un fichier dont le MD5 correspond.
+le script ne retélécharge pas un fichier dont le MD5 correspond, et reprend un téléchargement
+interrompu là où il s'était arrêté.
 
     python scripts/download_brats.py --out data/downloads [--name FICHIER ...]
     python scripts/download_brats.py --list          # contenu du dossier de données
@@ -65,7 +66,31 @@ def login():
 
     syn = synapseclient.Synapse(silent=True, skip_checks=True)
     syn.login(silent=True)  # ~/.synapseConfig ou SYNAPSE_AUTH_TOKEN
+    # Un seul flux : le téléchargement en plusieurs flux remet le fichier partiel à zéro, celui-ci
+    # le reprend (en-tête Range). La ligne plafonne de toute façon le débit.
+    syn.multi_threaded = False
     return syn
+
+
+def trim_partial(tmp: Path) -> None:
+    """Coupe chaque fichier partiel de synapseclient à son premier trou.
+
+    Le téléchargement en plusieurs flux écrit des morceaux à leur place dans le fichier : interrompu,
+    il laisse des trous (morceaux non écrits) avant la fin. Tout ce qui précède le premier trou est
+    écrit ; la reprise en un flux repart de là. Le MD5 final vérifie le tout."""
+    import os
+
+    for part in tmp.glob("*.synapse_download_*"):
+        fd = os.open(part, os.O_RDONLY)
+        try:
+            hole = os.lseek(fd, 0, os.SEEK_HOLE)  # = taille du fichier s'il n'a pas de trou
+        except OSError:  # système de fichiers sans trous déclarés : on repart de zéro
+            hole = 0
+        finally:
+            os.close(fd)
+        if hole < part.stat().st_size:
+            os.truncate(part, hole)
+        print(f"{part.name}: reprise à {hole / 1e9:.2f} Go")
 
 
 def listing(syn) -> list[tuple[str, str, bool]]:
@@ -96,9 +121,10 @@ def download(syn, entries, name: str, out: Path) -> Path:
     if target.is_file() and expected and md5sum(target) == expected:
         print(f"{name}: déjà téléchargé, MD5 correct")
         return target
-    tmp = out / f".{name}.download"
-    shutil.rmtree(tmp, ignore_errors=True)
-    tmp.mkdir(parents=True)
+    tmp = out / f".{name}.download"  # gardé d'un lancement à l'autre : il porte le fichier partiel
+    tmp.mkdir(parents=True, exist_ok=True)
+    trim_partial(tmp)
+    # MD5 faux à la fin : synapseclient supprime le fichier, la relance repart de zéro.
     got = syn.get(sid, downloadLocation=str(tmp), ifcollision="overwrite.local")
     path = Path(got.path)
     if expected and md5sum(path) != expected:  # synapseclient le vérifie déjà : double contrôle

@@ -194,3 +194,27 @@ def test_download_brats_find_file():
     with pytest.raises(LookupError, match="2 fichier"):
         mod.find_file(entries + [("Copie/BraTS2021_Training_Data.tar", "syn4", True)],
                       "BraTS2021_Training_Data.tar")
+
+
+def test_download_brats_trims_partial_at_first_hole(tmp_path):
+    """Un fichier partiel du téléchargement en plusieurs flux a des trous : on garde ce qui précède
+    le premier, la reprise en un flux repart de là."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("download_brats", drive_data.GET_DATASETS.parents[1]
+                                                  / "scripts" / "download_brats.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mib = 1 << 20
+    part = tmp_path / "x.zip.synapse_download_1"
+    with part.open("wb") as f:
+        f.write(b"a" * mib)
+        f.seek(3 * mib)  # morceau écrit plus loin, trou entre les deux
+        f.write(b"b" * mib)
+    whole = tmp_path / "y.zip.synapse_download_2"
+    whole.write_bytes(b"c" * mib)
+    mod.trim_partial(tmp_path)
+    assert part.stat().st_size in (0, mib)  # 0 si le système de fichiers ne déclare pas les trous
+    if part.stat().st_size:
+        assert part.read_bytes() == b"a" * mib
+    assert whole.stat().st_size == mib
