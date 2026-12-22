@@ -1,0 +1,143 @@
+# Données : licences, accès et pièges
+
+Relevé fait le 22/12/2026 sur les pages officielles (liens ci-dessous) avant tout téléchargement (T10).
+Les conditions changent : relire la page d'un jeu avant de le télécharger à nouveau ou de publier.
+
+Règles communes au projet :
+
+- rien de ces données dans git (dépôt public) ; seuls les identifiants de cas publics des splits
+  (`data/splits/`) et des statistiques agrégées (`docs/stats/`) y sont ;
+- le dossier Drive `MyDrive/OncoImaging/` reste privé : copie de travail, pas une redistribution ;
+- ne jamais chercher à réidentifier un patient (règle TCIA, valable pour tous les jeux) ;
+- citer chaque jeu utilisé (DOI et article de référence) dans tout rapport ou publication.
+
+## Vue d'ensemble
+
+| Jeu | Licence | Accès | Taille | Statut au 22/12/2026 |
+|---|---|---|---|---|
+| MSD Task01 BrainTumour | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 7,6 Go | split fixé ; téléchargement en file de calcul |
+| MSD Task03 Liver | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 28,9 Go | split fixé ; téléchargement en file de calcul |
+| LIDC-IDRI | CC BY 3.0 | libre, sans compte (API TCIA) | 128 Go (CT seuls) | split fixé ; 2 séries sur 1 018 ; reste en file |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | **à obtenir (T11)** |
+| CAMELYON16 | CC0 1.0 | libre, sans compte (AWS) | ~900 Go | phase 4 (T45), rien de téléchargé |
+| CPTAC (ex. CPTAC-LUAD) | CC BY 4.0 (v13, images) | libre (TCIA) ; clinique sur PDC/GDC | LUAD : 45 Go radiologie, 431 Go lames | phase 4 (T40), rien de téléchargé |
+| Duke-Breast-Cancer-MRI | **CC BY-NC 4.0** | libre (TCIA) | 369 Go | priorité basse, rien de téléchargé |
+
+## Medical Segmentation Decathlon (MSD)
+
+- Source : [registry.opendata.aws/msd](https://registry.opendata.aws/msd/) (seau `msd-for-monai`, région
+  us-west-2, « No AWS account required ») ; site [medicaldecathlon.com](http://medicaldecathlon.com).
+- Licence : CC BY-SA 4.0 International selon la page AWS (qui renvoie vers le texte CC BY 4.0) : à
+  défaut de précision, appliquer la plus stricte, **BY-SA** : citer, et partager toute donnée dérivée
+  redistribuée sous la même licence. Nous ne redistribuons rien.
+- Citation : Simpson et al., « A large annotated medical image dataset for the development and
+  evaluation of segmentation algorithms », [arXiv:1902.09063](https://arxiv.org/abs/1902.09063) ;
+  « Medical Segmentation Decathlon was accessed on 2026-12-22 from https://registry.opendata.aws/msd ».
+- Téléchargement : `tools/get_datasets.sh download msd_brain msd_liver` (tar, MD5 de MONAI vérifié,
+  fichiers AppleDouble `._*` exclus, nombre de cas contrôlé contre `dataset.json`).
+- Task01 BrainTumour : 484 cas annotés + 266 sans label (`imagesTs`), IRM 4 canaux dans un NIfTI 4D
+  (FLAIR, T1w, T1gd, T2w) ; labels 1 œdème, 2 tumeur non rehaussée, 3 tumeur rehaussée.
+  **Piège : ce ne sont pas les labels de BraTS** (BraTS 2021 : 1 nécrose, 2 œdème, 4 rehaussement) ;
+  les régions WT/TC/ET se reconstruisent différemment (configs/data.yaml).
+  **Piège : ces cas viennent de BraTS 2016-2017**, donc ils sont aussi dans BraTS 2021. Ne pas
+  entraîner sur l'un et tester sur l'autre ; pour combiner les deux, il faudra une table de
+  correspondance des sujets (BraTS publie un fichier de correspondance avec TCIA,
+  `BraTS2021_MappingToTCIA.xlsx`, mais pas avec MSD : à établir, par exemple par comparaison des
+  volumes) et `splits.check_disjoint`.
+- Task03 Liver : 131 cas annotés + 70 sans label, CT ; labels 1 foie, 2 tumeur. Cas issus de LiTS.
+- Un cas MSD est traité comme un patient (pas d'identifiant patient publié).
+
+## LIDC-IDRI
+
+- Source : [TCIA, collection LIDC-IDRI](https://www.cancerimagingarchive.net/collection/lidc-idri/),
+  DOI [10.7937/K9/TCIA.2015.LO9QL9SX](https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX).
+- Licence : CC BY 3.0 (images, annotations XML, tableaux) ; règles d'usage TCIA
+  ([Data Usage Policies](https://www.cancerimagingarchive.net/data-usage-policies-and-restrictions/)).
+- Accès : libre. La page indique le TCIA Data Retriever ; l'API REST publique (NBIA v1, `getSeries`,
+  `getImage`) répond sans compte et sert le même contenu : `scripts/download_lidc.py`.
+- Citation : Armato III et al. (2015), « Data From LIDC-IDRI » (DOI ci-dessus), l'article de
+  référence (Armato et al., Med. Phys. 2011) et remerciements au NCI et à la FNIH.
+- Contenu : 1 010 patients ; 1 018 séries CT (les radiographies DX/CR de la collection ne sont pas
+  téléchargées) ; 128 Go. **8 patients ont deux scanners** (LIDC-IDRI-0132, 0151, 0315, 0332, 0355,
+  0365, 0442, 0484) : le découpage par patient les garde ensemble.
+- Annotations : jusqu'à 4 radiologues par scanner, contours des nodules de 3 mm ou plus, en lecture
+  non consensuelle. Nous utilisons la base embarquée par [pylidc](https://pylidc.github.io/)
+  (6 859 annotations) : regroupement des annotations par nodule, masque de consensus à 50 % des
+  lecteurs. `LIDC-XML-only.zip` et le tableau des nodules sont gardés dans `data/raw/lidc/meta/`.
+  **Pièges** : la page TCIA liste des erreurs connues dans les XML ; 14 groupes pylidc ont plus de
+  4 annotations (nodules voisins fusionnés) ; un nodule tracé par un seul lecteur n'est pas un
+  consensus : la sensibilité se mesurera par niveau d'accord (≥ 1, ≥ 3 lecteurs).
+- pylidc 0.2.3 utilise des alias numpy retirés : `onco.data.lidc.load_pylidc` les lui fournit sans
+  toucher au numpy global.
+
+## BraTS 2021 (accès à obtenir, T11)
+
+Deux voies, mêmes images de segmentation :
+
+1. **Synapse** ([syn25829067](https://www.synapse.org/#!Synapse:syn25829067)) : compte Synapse
+   gratuit, puis acceptation des conditions du projet ; les conditions actuelles (copie BraTS 2023
+   Adult Glioma, syn51156910) annoncent une licence **CC BY-NC** et une phrase de remerciement
+   imposée. Données d'entraînement de la segmentation : 1 251 cas, ~13 Go. Téléchargement
+   automatisable par `synapseclient` avec un jeton personnel rangé hors du dépôt
+   (`~/.synapseConfig`).
+2. **TCIA** ([RSNA-ASNR-MICCAI-BraTS-2021](https://www.cancerimagingarchive.net/analysis-result/rsna-asnr-miccai-brats-2021/),
+   DOI 10.7937/jc8x-9874) : **CC BY 4.0**, sans inscription, mais le paquet (142 Go, segmentation et
+   classification) passe par IBM Aspera (faspex) : client à installer, téléchargement lancé depuis le
+   navigateur. Les DICOM sources de TCGA, IvyGAP, CPTAC et ACRIN y sont en accès contrôlé (non requis).
+
+Voie retenue le 22/12/2026 : **Synapse** (11 fois moins lourd, format du challenge, téléchargement
+scriptable une fois le jeton créé).
+
+Conditions publiées sur la page « Rules & Resources » du projet Synapse BraTS 2021 (wiki lu le
+22/12/2026 par l'API publique de Synapse, sans compte) :
+
+- respecter les conditions d'utilisation de Synapse (Synapse Governance) et le règlement des
+  challenges DREAM ;
+- **remerciement imposé**, mot pour mot : « Data used in this publication were obtained as part of
+  the RSNA-ASNR-MICCAI Brain Tumor Segmentation (BraTS) Challenge project through Synapse ID
+  (syn25829070). » ;
+- **citations imposées** dans toute recherche qui utilise les données : Baid et al. 2021
+  ([arXiv:2107.02314](https://arxiv.org/abs/2107.02314)) ; Menze et al., IEEE TMI 34(10), 2015
+  (DOI 10.1109/TMI.2014.2377694) ; Bakas et al., Sci. Data 4:170117, 2017
+  (DOI 10.1038/sdata.2017.117) ; et, si la revue accepte les citations de données, Bakas et al.,
+  TCIA 2017, TCGA-GBM (DOI 10.7937/K9/TCIA.2017.KLXWJJ1Q) et TCGA-LGG (DOI 10.7937/K9/TCIA.2017.GJQ7R0EF) ;
+- usage **non commercial** (la page précise que les résultats publiés sur MLPerf.org le restent) ;
+- données externes : permises pour une publication scientifique, à condition de le dire et de
+  donner aussi les résultats obtenus avec BraTS 2021 seul.
+
+L'accord à accepter sur les dossiers de données (licence exacte, ex. CC BY-NC) ne se lit qu'une fois
+connecté : **à recopier ici au moment de l'acceptation (T11)**.
+
+## CAMELYON16 (phase 4)
+
+- [registry.opendata.aws/camelyon](https://registry.opendata.aws/camelyon/) (seau `camelyon-dataset`,
+  sans compte) ; licence **CC0** ; 399 lames entières, ~900 Go pour CAMELYON16 seul.
+- Citation : Litjens et al., GigaScience 2018 (« 1399 H&E-stained sentinel lymph node sections… »).
+- Volume incompatible avec le Drive et lourd pour le disque : à n'envisager que par sous-ensemble
+  ou en patchs précalculés (décision en phase 4).
+
+## CPTAC (phase 4)
+
+- Collections TCIA par cancer (ex. [CPTAC-LUAD](https://www.cancerimagingarchive.net/collection/cptac-luad/),
+  DOI 10.7937/K9/TCIA.2018.PAT12TBS) : images radiologiques et lames, **CC BY 4.0** pour LUAD v13.
+- Données cliniques et moléculaires : hors TCIA, sur le Proteomic Data Commons (PDC) et le Genomic Data
+  Commons (GDC) ; certaines données génomiques sont en accès contrôlé (dbGaP), non requises ici.
+- Peu de patients ont de la radiologie (CPTAC-LUAD : 38 sur 244) : l'audit T40 dira si la
+  stadification multimodale est faisable.
+- Depuis le 8 juillet 2025, TCIA n'héberge plus de collection à accès contrôlé : les demandes passent
+  par dbGaP.
+
+## Duke-Breast-Cancer-MRI (priorité basse)
+
+- [TCIA](https://www.cancerimagingarchive.net/collection/duke-breast-cancer-mri/), DOI
+  10.7937/TCIA.e3sv-re93 ; **CC BY-NC 4.0** (usage non commercial) ; 922 patients, 369 Go ; boîtes des
+  lésions, segmentations du sein et du tissu fibroglandulaire, tableau clinique.
+
+## Ce qui demande une inscription ou un accord
+
+| Jeu | Ce qu'il faut | Qui |
+|---|---|---|
+| BraTS 2021 (Synapse, voie retenue) | compte Synapse, acceptation des conditions, jeton personnel dans `~/.synapseConfig` | Léonard (T11) |
+| BraTS 2021 (TCIA, voie écartée) | client IBM Aspera, téléchargement depuis le navigateur | — |
+| CPTAC, données génomiques contrôlées | demande dbGaP | non requis |
+| MSD, LIDC-IDRI, CAMELYON16, CPTAC images, Duke | rien (accès libre) | — |

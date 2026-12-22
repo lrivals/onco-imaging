@@ -1,0 +1,36 @@
+# Jeux de données de la phase 1. Chemins relatifs à data/ (ou $DATA_DIR).
+# Licences, accès et pièges : docs/donnees.md. Archives Drive : docs/data-drive.md.
+
+splits:
+  seed: 20261222
+  ratios: {train: 0.70, val: 0.15, test: 0.15}   # par patient
+
+datasets:
+  msd_brain:
+    kind: msd
+    task: Task01_BrainTumour
+    root: raw/msd/Task01_BrainTumour
+    modality: MR                 # 4 canaux dans un NIfTI 4D : FLAIR, T1w, T1gd, T2w
+    labels: {0: fond, 1: oedeme, 2: tumeur_non_rehaussee, 3: tumeur_rehaussee}
+    # Régions BraTS reconstruites : WT = 1+2+3, TC = 2+3, ET = 3
+    regions: {WT: [1, 2, 3], TC: [2, 3], ET: [3]}
+  msd_liver:
+    kind: msd
+    task: Task03_Liver
+    root: raw/msd/Task03_Liver
+    modality: CT
+    labels: {0: fond, 1: foie, 2: tumeur}
+    regions: {foie_et_tumeur: [1, 2], tumeur: [2]}
+  lidc:
+    kind: lidc
+    dicom: raw/lidc              # DICOM brut (scripts/download_lidc.py)
+    root: processed/lidc         # NIfTI RAS + masques de consensus (scripts/convert_lidc.py)
+    modality: CT
+    labels: {0: fond, 1: nodule}  # consensus >= 50 % des lecteurs, nodules >= 3 mm
+    regions: {nodule: [1]}
+  brats2021:
+    kind: brats
+    root: raw/brats2021          # accès à obtenir (T11)
+    modality: MR
+    labels: {0: fond, 1: necrose, 2: oedeme, 4: tumeur_rehaussee}
+    regions: {WT: [1, 2, 4], TC: [1, 4], ET: [4]}

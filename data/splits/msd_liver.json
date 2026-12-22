@@ -1,0 +1,35 @@
+{
+  "dataset": "msd_liver",
+  "seed": 20261222,
+  "ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "source": "dataset.json lu en tête du tar MSD",
+  "unit": "patient",
+  "cases": 131,
+  "patients": 131,
+  "per_split": {
+    "train": {
+      "cases": 92,
+      "patients": 92
+    },
+    "val": {
+      "cases": 20,
+      "patients": 20
+    },
+    "test": {
+      "cases": 19,
+      "patients": 19
+    }
+  },
+  "patients_per_stratum": {
+    "all": {
+      "train": 92,
+      "val": 20,
+      "test": 19
+    }
+  },
+  "digest": "cb71f727a7fd0a0b"
+}

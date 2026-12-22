@@ -1,0 +1,29 @@
+# Gabarit d'entraînement (notebooks/colab_template.ipynb, onco.training.loop).
+# Les valeurs par défaut font un essai local de quelques secondes sur le jeu synthétique ;
+# le notebook les remplace (DATASET, RUN, EPOCHS). Les vrais réglages viennent en phase 2.
+
+dataset: synthetic          # synthetic | msd_brain | msd_liver | lidc
+run: gabarit-essai          # dossier de sortie : experiments/<run>/
+stop_after: null            # arrêter après n epochs dans cette session (essai de reprise)
+
+model:
+  name: unet                # monai.networks.nets.UNet
+  channels: [8, 16, 32]
+  strides: [2, 2]
+  num_res_units: 1
+
+data:
+  patch: [32, 32, 32]
+  samples_per_volume: 2     # patchs tirés par volume et par epoch (positifs / négatifs 1:1)
+  max_cases: null           # limiter le nombre de cas (essai sur un petit échantillon)
+  num_workers: 0
+  ct_window: {msd_liver: [-100, 250], lidc: [-1000, 400]}   # HU → [0, 1]
+
+train:
+  epochs: 2
+  batch_size: 2
+  lr: 0.001
+  weight_decay: 0.00001
+  amp: true                 # précision mixte, seulement sur GPU
+  val_every: 1
+  seed: 0

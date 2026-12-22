@@ -1,0 +1,40 @@
+{
+  "dataset": "lidc",
+  "seed": 20261222,
+  "ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "source": "base d'annotations pylidc (scans CT de LIDC-IDRI)",
+  "unit": "patient",
+  "cases": 1018,
+  "patients": 1010,
+  "per_split": {
+    "train": {
+      "cases": 711,
+      "patients": 708
+    },
+    "val": {
+      "cases": 155,
+      "patients": 151
+    },
+    "test": {
+      "cases": 152,
+      "patients": 151
+    }
+  },
+  "patients_per_stratum": {
+    "nodule": {
+      "train": 613,
+      "val": 131,
+      "test": 131
+    },
+    "sans_nodule": {
+      "train": 95,
+      "val": 20,
+      "test": 20
+    }
+  },
+  "digest": "8ef488ef526b1372"
+}

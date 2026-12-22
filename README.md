@@ -24,7 +24,27 @@ Premier sous-projet : **BraTS + MONAI + 3D U-Net**, comparé à nnU-Net, puis tr
   décisions à prendre.
 - [docs/taches.md](docs/taches.md) : plan de travail et toutes les tâches, par phase (T01 à T63).
 - [docs/bibliographie.md](docs/bibliographie.md) : lectures, rangées par thème ; elles alimentent la base d'articles.
-- Base d'articles paperdb : `oncologie` (`~/Documents/Perso/PaperDatabase/bases/oncologie`).
+- [docs/donnees.md](docs/donnees.md) : licences, accès et pièges de chaque jeu de données.
+- [docs/data-drive.md](docs/data-drive.md) : archives des jeux sur Google Drive, accès depuis Colab, sorties.
+- [docs/stats/](docs/stats/) : statistiques des jeux (géométrie, classes, lésions) par split.
+- [notebooks/colab_template.ipynb](notebooks/colab_template.ipynb) : gabarit d'entraînement PC/Colab avec reprise.
+
+## Démarrage
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt && .venv/bin/pip install -e . --no-deps
+.venv/bin/python -m pytest                     # tests (données synthétiques, sans téléchargement)
+tools/get_datasets.sh check                    # état des jeux de données
+tools/get_datasets.sh download msd_brain       # téléchargement direct (long : plusieurs Go)
+.venv/bin/python scripts/make_splits.py msd_brain   # vérifie la liste des cas contre le split fixé
+.venv/bin/python scripts/dataset_stats.py msd_brain
+```
+
+Code : `src/onco/` (données : `data/`, entraînement : `training/`, Drive : `drive_data.py`), scripts dans
+`scripts/` et `tools/`, configurations dans `configs/`. Les splits par patient sont fixés dans
+`data/splits/` (seul sous-dossier de `data/` suivi par git).
+- Base d'articles paperdb : `oncologie` (hors du dépôt).
 
 ## Règles
 
@@ -32,5 +52,5 @@ Premier sous-projet : **BraTS + MONAI + 3D U-Net**, comparé à nnU-Net, puis tr
 - Les données (`data/`), les poids (`checkpoints/`) et les sorties d'expériences (`experiments/`) restent hors de git.
 - Les licences des jeux de données se lisent avant le téléchargement ; certaines collections TCIA exigent un accord
   d'utilisation.
-- Les calculs lourds passent par la file de ProjectManager (`pm job add`), ou par Colab avec reprise possible
+- Les calculs lourds passent par une file de calcul locale, ou par Colab avec reprise possible
   (modèle, optimiseur, scheduler, epoch et configuration sauvegardés).
