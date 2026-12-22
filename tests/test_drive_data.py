@@ -85,3 +85,44 @@ def test_prepare_data_ways(tmp_path):
 def test_prepare_data_nothing(tmp_path):
     with pytest.raises(RuntimeError, match=f"push {DS}"):
         drive_data.prepare_data(DS, drive_dir=None, data_dir=tmp_path, download=False, remote=None)
+
+
+@pytest.fixture
+def fake_msd_server(tmp_path):
+    """Serveur HTTP local qui sert un faux Task01_BrainTumour.tar (MD5 faux)."""
+    import functools
+    import http.server
+    import tarfile
+    import threading
+
+    served = tmp_path / "served"
+    task = served / "Task01_BrainTumour"
+    task.mkdir(parents=True)
+    (task / "dataset.json").write_text('{"numTraining": 0, "training": [], "numTest": 0, "test": []}')
+    with tarfile.open(served / "Task01_BrainTumour.tar", "w") as tf:
+        tf.add(task, arcname="Task01_BrainTumour")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(served))
+    handler.log_message = lambda *a, **k: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+@pytest.mark.skipif(shutil.which("wget") is None, reason="wget requis")
+def test_download_bad_md5_writes_no_marker(tmp_path, fake_msd_server):
+    """Un MD5 faux arrête le téléchargement : ni extraction ni témoin (le témoin dit « prêt »)."""
+    data = tmp_path / "data"
+    env = dict(os.environ, DATA_DIR=str(data), MSD_URL=fake_msd_server)
+    r = subprocess.run(["bash", str(SCRIPT), "download", DS], env=env, capture_output=True, text=True)
+    assert r.returncode != 0
+    assert not (data / ROOTDIR / ".complete").exists(), r.stdout + r.stderr
+    assert not (data / ROOTDIR).exists()
+
+
+@pytest.mark.skipif(shutil.which("wget") is None, reason="wget requis")
+def test_download_unreachable_writes_no_marker(tmp_path):
+    data = tmp_path / "data"
+    env = dict(os.environ, DATA_DIR=str(data), MSD_URL="http://127.0.0.1:9")
+    r = subprocess.run(["bash", str(SCRIPT), "download", DS], env=env, capture_output=True, text=True)
+    assert r.returncode != 0 and not (data / ROOTDIR / ".complete").exists()

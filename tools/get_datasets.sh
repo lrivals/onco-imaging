@@ -54,14 +54,19 @@ check() {
 
 # Une tâche MSD : tar téléchargé (reprise avec -c) dans data/downloads/, MD5 vérifié, extrait
 # sans les fichiers AppleDouble (._*), nombre de cas contrôlé contre dataset.json.
+# Chaque étape porte son `|| return 1` : appelées sous `cmd || status=1`, les fonctions
+# tournent sans `set -e`, et un échec ignoré écrirait le témoin d'un jeu faux.
 download_msd() {
   local ds=$1 task=${MSD_TASK[$1]}
   local tarball="$DATA_DIR/downloads/$task.tar" dest="$DATA_DIR/raw/msd"
   mkdir -p "$DATA_DIR/downloads" "$dest"
-  wget -c --progress=dot:giga -O "$tarball" "$MSD_URL/$task.tar"
-  echo "${MSD_MD5[$ds]}  $tarball" | md5sum -c -
-  tar -xf "$tarball" -C "$dest" --exclude='._*'
-  "$PYTHON" - "$dest/$task" <<'EOF'
+  wget -c --progress=dot:giga -O "$tarball" "$MSD_URL/$task.tar" || return 1
+  echo "${MSD_MD5[$ds]}  $tarball" | md5sum -c - || {
+    echo "$ds: MD5 faux pour $tarball ; le supprimer à la main avant de relancer" >&2
+    return 1
+  }
+  tar -xf "$tarball" -C "$dest" --exclude='._*' || return 1
+  "$PYTHON" - "$dest/$task" <<'EOF' || return 1
 import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
@@ -99,8 +104,8 @@ pack() {
   mkdir -p "$ARCHIVE_DIR"
   echo "archivage data/$dir → $ARCHIVE_DIR/$ds.tar"
   tar -chf "$ARCHIVE_DIR/$ds.tar.part" -C "$DATA_DIR" --exclude='*.zip' --exclude='*.part' \
-    --exclude='*.tar' --exclude=__MACOSX "$dir"
-  mv "$ARCHIVE_DIR/$ds.tar.part" "$ARCHIVE_DIR/$ds.tar"
+    --exclude='*.tar' --exclude=__MACOSX "$dir" || return 1
+  mv "$ARCHIVE_DIR/$ds.tar.part" "$ARCHIVE_DIR/$ds.tar" || return 1
 }
 
 # Extraction depuis un dossier d'archives (Drive monté sur Colab) : une lecture séquentielle
@@ -114,7 +119,7 @@ unpack() {
   [[ -f "$src/$ds.tar" ]] || { echo "$ds: pas d'archive $src/$ds.tar" >&2; return 1; }
   mkdir -p "$DATA_DIR"
   echo "extraction de $src/$ds.tar"
-  tar -xf "$src/$ds.tar" -C "$DATA_DIR"
+  tar -xf "$src/$ds.tar" -C "$DATA_DIR" || return 1
   check "$ds"
 }
 
@@ -141,8 +146,8 @@ drive_free() {
 push() {
   local ds=$1 size free
   need_rclone || return 1
-  pack "$ds"
-  size=$(stat -c %s "$ARCHIVE_DIR/$ds.tar")
+  pack "$ds" || return 1
+  size=$(stat -c %s "$ARCHIVE_DIR/$ds.tar") || return 1
   free=$(drive_free)
   if [[ -n "$free" ]] && (( size > free * 9 / 10 )); then
     echo "$ds: archive de $((size / 1000000000)) Go, place libre $((free / 1000000000)) Go : envoi refusé" >&2
