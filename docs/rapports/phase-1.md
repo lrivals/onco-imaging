@@ -1,8 +1,8 @@
 # Phase 1 — Données : compte rendu
 
-22/12/2026, branche `phase-1-donnees`, poussée sur GitHub avec une pull request vers `main`
-([#1](https://github.com/lrivals/onco-imaging/pull/1), non fusionnée : la fusion revient à Léonard). Tâches T10 à T19e ; relecture de la branche faite (voir
-« Relecture »). Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
+22/12/2026. Branche `phase-1-donnees` fusionnée dans `main` le 22/12
+([#1](https://github.com/lrivals/onco-imaging/pull/1)) ; la suite de la phase passe par la branche
+`phase-1-suite`. Tâches T10 à T19e ; relecture de la branche faite (voir « Relecture »). Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
 
 ## En bref
 
@@ -19,7 +19,10 @@
   réelles (T19c, T19d) suivront.
 - Décisions du 22/12 : BraTS 2021 par Synapse ; LIDC hors Colab pour l'instant ; MSD Liver téléchargé
   directement sur Colab (T19e).
-- Attendent Léonard : le compte Synapse (T11), la session Colab (T19f), la fusion de la pull request.
+- Point du 22/12 à 13:30 : les trois chaînes sont toujours en file (départ le 23/12), rien n'est
+  téléchargé ni envoyé sur le Drive ; `~/.synapseConfig` est toujours absent. T19c, T19d, T14 et T19g
+  n'ont donc pas avancé.
+- Attendent Léonard : le compte Synapse (T11), la session Colab (T19f).
 
 ## Jeux de données
 
@@ -114,8 +117,9 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 | 2103 | MSD Liver : téléchargement, contrôle du split, statistiques | 23/12 vers 09:54 | `data/logs/prepare_msd_liver.log` |
 | 14e8 | LIDC : téléchargement (~20 h), conversion, statistiques | 23/12 vers 05:12, fin ~24/12 | `data/logs/prepare_lidc.log` |
 
-Ces tâches tournent dans la copie de travail : **la branche `phase-1-donnees` doit rester active**
-jusqu'à leur fin. Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
+Ces tâches tournent dans la copie de travail : **son code ne doit pas changer** jusqu'à leur fin.
+Elle est passée sur `phase-1-suite` après la fusion, avec un code identique à celui de
+`phase-1-donnees`. Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
 relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à committer (T19c).
 
 ## Choix faits en route (à relire)
@@ -168,11 +172,10 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
    jeton personnel dans `~/.synapseConfig`. Ensuite : téléchargement de la segmentation (~13 Go), puis
    T19g.
 2. **T19f — session Colab** : ouvrir
-   <https://colab.research.google.com/github/lrivals/onco-imaging/blob/phase-1-donnees/notebooks/colab_template.ipynb>
-   avec un GPU, mettre `REV = "phase-1-donnees"` et `DATASET = "msd_brain"` dans la cellule de
+   <https://colab.research.google.com/github/lrivals/onco-imaging/blob/main/notebooks/colab_template.ipynb>
+   avec un GPU, garder `REV = "main"` et mettre `DATASET = "msd_brain"` dans la cellule de
    préparation, tout exécuter, interrompre pendant l'entraînement, relancer, et vérifier que
    l'entraînement reprend après la dernière epoch et que `experiments/<RUN>` apparaît dans
    `MyDrive/OncoImaging/runs/`. Demande que l'archive msd_brain soit sur le Drive (fin de la chaîne
    c867, 23/12).
-3. **T19 — fusion** de la pull request [#1](https://github.com/lrivals/onco-imaging/pull/1) vers `main`, après relecture.
-4. Choisir une licence pour le dépôt public (aucune aujourd'hui).
+3. Choisir une licence pour le dépôt public (aucune aujourd'hui).
