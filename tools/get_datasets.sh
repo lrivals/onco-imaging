@@ -23,7 +23,7 @@ declare -A MARKER=(
   [msd_liver]="raw/msd/Task03_Liver/.complete"
   [lidc_dicom]="raw/lidc/.complete"            # DICOM brut, ~128 Go : reste sur le PC
   [lidc]="processed/lidc/.complete"            # NIfTI + nodules (scripts/convert_lidc.py)
-  [brats2021]="raw/brats2021/.complete"        # accès à obtenir (docs/donnees.md, T11)
+  [brats2021]="raw/brats2021/.complete"        # Synapse, accès dans docs/donnees.md (T11)
 )
 # Dossier racine sous data/ quand il diffère du nom du jeu.
 declare -A DIR=(
@@ -37,6 +37,12 @@ declare -A DIR=(
 declare -A MSD_TASK=([msd_brain]=Task01_BrainTumour [msd_liver]=Task03_Liver)
 declare -A MSD_MD5=([msd_brain]=240a19d752f0d9e9101544901065d872 [msd_liver]=a90ec6c4aa7f6a3d087205e23d4e6397)
 MSD_URL="${MSD_URL:-https://msd-for-monai.s3-us-west-2.amazonaws.com}"
+# BraTS 2021 (segmentation) : la page du défi 2021 est archivée, la cohorte (1 251 cas) se
+# télécharge dans BraTS 2023 GLI sur Synapse, avec la table de correspondance vers BraTS 2017.
+# BRATS_ARCHIVE désigne une archive déjà obtenue (zip 2023 ou tar 2021 ; tests, copie locale) :
+# Synapse n'est alors pas appelé.
+BRATS_FILE="${BRATS_FILE:-ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData.zip}"
+BRATS_MAPPING="BraTS2023_2017_GLI_Mapping.xlsx"
 
 known() {
   [[ -n "${MARKER[$1]:-}" ]] || { echo "jeu inconnu : $1 (connus : ${!MARKER[*]})" >&2; exit 1; }
@@ -81,6 +87,41 @@ EOF
   touch "$DATA_DIR/${MARKER[$ds]}"
 }
 
+# BraTS 2021 : archive récupérée par scripts/download_brats.py (jeton dans ~/.synapseConfig,
+# jamais dans le dépôt), extraite, puis chaque cas contrôlé (4 modalités et la segmentation, noms
+# 2023 ou 2021) avant le témoin. Mêmes `|| return 1` que download_msd.
+download_brats() {
+  local archive=${BRATS_ARCHIVE:-$DATA_DIR/downloads/$BRATS_FILE} dest="$DATA_DIR/${DIR[brats2021]}"
+  if [[ -z "${BRATS_ARCHIVE:-}" ]]; then
+    mkdir -p "$DATA_DIR/downloads" || return 1
+    "$PYTHON" "$ROOT/scripts/download_brats.py" --out "$DATA_DIR/downloads" \
+      --name "$BRATS_FILE" "$BRATS_MAPPING" || return 1
+  fi
+  [[ -f "$archive" ]] || { echo "brats2021: pas de $archive" >&2; return 1; }
+  mkdir -p "$dest" || return 1
+  case "$archive" in
+    *.zip) "$PYTHON" -m zipfile -e "$archive" "$dest" || return 1 ;;
+    *) tar -xf "$archive" -C "$dest" --exclude='._*' || return 1 ;;
+  esac
+  if [[ -f "$DATA_DIR/downloads/$BRATS_MAPPING" ]]; then
+    cp "$DATA_DIR/downloads/$BRATS_MAPPING" "$dest/" || return 1
+  fi
+  "$PYTHON" - "$dest" <<'EOF' || return 1
+import sys
+from pathlib import Path
+root, expected = Path(sys.argv[1]), 1251
+# 2023 : BraTS-GLI-00000-000-{t1n,t1c,t2w,t2f,seg} ; 2021 : BraTS2021_00000_{flair,t1,t1ce,t2,seg}
+mods = {"-": ("t1n", "t1c", "t2w", "t2f", "seg"), "_": ("flair", "t1", "t1ce", "t2", "seg")}
+cases = {p.name[: -len("seg.nii.gz")]: p.parent for p in root.rglob("*seg.nii.gz") if not p.name.startswith("._")}
+incomplete = sorted(c for c, d in cases.items()
+                    if not all((d / f"{c}{m}.nii.gz").is_file() for m in mods.get(c[-1:], ("?",))))
+assert not incomplete, f"{len(incomplete)} cas incomplets, ex. {incomplete[:3]}"
+assert len(cases) == expected, f"{len(cases)} cas avec segmentation, {expected} attendus"
+print(f"brats2021: {len(cases)} cas, 4 modalités et la segmentation")
+EOF
+  touch "$DATA_DIR/${MARKER[brats2021]}"
+}
+
 # Téléchargement direct d'un jeu (idempotent : rien si le témoin est là).
 download() {
   local ds=$1
@@ -90,6 +131,7 @@ download() {
     lidc_dicom)
       # API publique TCIA (CC BY 3.0), une série par zip, reprise possible ; écrit le témoin.
       "$PYTHON" "$ROOT/scripts/download_lidc.py" --out "$DATA_DIR/raw/lidc" ;;
+    brats2021) download_brats ;;
     *) echo "$ds: pas de téléchargement direct, utiliser : $0 pull $ds" >&2; return 1 ;;
   esac
   check "$ds"

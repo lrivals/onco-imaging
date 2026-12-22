@@ -22,7 +22,9 @@
 - Point du 22/12 à 13:30 : les trois chaînes sont toujours en file (départ le 23/12), rien n'est
   téléchargé ni envoyé sur le Drive ; `~/.synapseConfig` est toujours absent. T19c, T19d, T14 et T19g
   n'ont donc pas avancé.
-- Attendent Léonard : le compte Synapse (T11), la session Colab (T19f).
+- BraTS : les données 2021 sont archivées sur Synapse ; accord BraTS 2023 accepté le 22/12,
+  téléchargement par BraTS 2023 GLI en file de calcul (f1e9, 23/12 vers 09:54).
+- Attend Léonard : la session Colab (T19f).
 
 ## Jeux de données
 
@@ -116,10 +118,11 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 | c867 | MSD Brain : téléchargement, contrôle du split, statistiques, envoi Drive | 23/12 vers 05:12 | `data/logs/prepare_msd_brain.log` |
 | 2103 | MSD Liver : téléchargement, contrôle du split, statistiques | 23/12 vers 09:54 | `data/logs/prepare_msd_liver.log` |
 | 14e8 | LIDC : téléchargement (~20 h), conversion, statistiques | 23/12 vers 05:12, fin ~24/12 | `data/logs/prepare_lidc.log` |
+| f1e9 | BraTS 2021 par BraTS 2023 GLI : téléchargement (13,2 Go), contrôle des 1 251 cas, table de correspondance | 23/12 vers 09:54 | `data/logs/download_brats2021.log` |
 
-Ces tâches tournent dans la copie de travail : **son code ne doit pas changer** jusqu'à leur fin.
-Elle est passée sur `phase-1-suite` après la fusion, avec un code identique à celui de
-`phase-1-donnees`. Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
+Ces tâches tournent dans la copie de travail : **les chemins MSD et LIDC de son code ne doivent pas
+changer** jusqu'à leur fin. Elle est passée sur `phase-1-suite` après la fusion ; depuis, seul le cas
+`brats2021` a été ajouté (et synapseclient dans l'environnement, 50 tests verts). Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
 relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à committer (T19c).
 
 ## Choix faits en route (à relire)
@@ -136,12 +139,20 @@ relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à co
 
 ## BraTS 2021 (T11, T14, T19g)
 
-- Voie Synapse retenue le 22/12. `~/.synapseConfig` absent ce jour-là : rien de téléchargé, le cas
-  `download brats2021` de `tools/get_datasets.sh` sera écrit quand le jeton sera là (il demande l'accès
-  pour être vérifié).
-- Conditions publiques lues sur le wiki du projet Synapse (phrase de remerciement mot pour mot,
-  citations, usage non commercial) : [docs/donnees.md](../donnees.md). L'accord des dossiers de données
-  ne se lit qu'une fois connecté : à recopier lors de l'acceptation.
+- Voie Synapse retenue le 22/12. Compte, jeton et adhésion à l'équipe « BraTS 2021 Participants
+  Staging » faits le 22/12. Le dossier de données 2021 reste fermé : **la page BraTS 2021 est
+  archivée**, la cohorte est reprise dans BraTS 2023 GLI (syn51156910), sous un autre accord
+  (CC BY-NC 4.0, remerciement propre à BraTS 2023, nom d'utilisateur partagé avec les organisateurs).
+  Textes : [docs/brats2021-synapse.md](../brats2021-synapse.md). BraTS 2023 fournit aussi la table de
+  correspondance avec BraTS 2017, utile à T19g.
+- `tools/get_datasets.sh download brats2021` est écrit : `scripts/download_brats.py` télécharge
+  l'archive d'entraînement BraTS 2023 GLI et la table de correspondance (noms vérifiés dans le
+  dossier), avec contrôle MD5, puis chaque cas est vérifié (4 modalités et la segmentation, 1 251 cas)
+  avant le témoin. Testé sur de fausses archives (zip 2023 et tar 2021 ; complète, cas manquant,
+  modalité manquante). Le rangement interne du zip n'est pas encore vu : le contrôle tolère un dossier
+  parent. synapseclient 4.15.0 est figé ; il a fait passer `Deprecated` en 1.3.1
+  (seul torchio s'en sert, il accepte ≥ 1.2) et setuptools en 80.10.2 (la dernière qui garde
+  `pkg_resources`, dont pylidc a besoin). 50 tests passent.
 - T19g (correspondance MSD Brain ↔ BraTS 2021, puis split BraTS par patient aligné sur
   `data/splits/msd_brain.csv`) attend les données. Le gabarit refuse déjà les labels BraTS non
   contigus (0, 1, 2, 4) : à renuméroter avant l'entraînement.
@@ -168,9 +179,9 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
 
 ## Ce qui attend Léonard
 
-1. **T11 — compte Synapse** : créer le compte, accepter les conditions du projet BraTS 2021, mettre le
-   jeton personnel dans `~/.synapseConfig`. Ensuite : téléchargement de la segmentation (~13 Go), puis
-   T19g.
+1. **T11 — accès BraTS sur Synapse** : compte, jeton et équipe
+   « BraTS 2021 Participants Staging », accord BraTS 2023 (CC BY-NC) : faits le 22/12. Le
+   téléchargement est en file (f1e9) ; ensuite T19g.
 2. **T19f — session Colab** : ouvrir
    <https://colab.research.google.com/github/lrivals/onco-imaging/blob/main/notebooks/colab_template.ipynb>
    avec un GPU, garder `REV = "main"` et mettre `DATASET = "msd_brain"` dans la cellule de
