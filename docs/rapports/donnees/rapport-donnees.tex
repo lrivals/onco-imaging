@@ -1,0 +1,242 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx,booktabs,xcolor,microtype,float,caption,array}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\graphicspath{{figures/}}
+\input{genere}
+
+\title{Onco-imaging\\[0.3em]\large Les données et les tâches visées}
+\author{Statistiques produites par \texttt{scripts/dataset\_stats.py}\\et \texttt{scripts/dataset\_figures.py}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Le projet vise une plateforme modulaire d'analyse d'images oncologiques : détecter, localiser et segmenter les
+lésions, en extraire des caractéristiques (taille, volume, forme, nombre), puis, quand les données le permettent,
+caractériser les tumeurs et prédire T, N, M et le stade, chaque fois avec une probabilité calibrée. La phase 1 réunit
+trois jeux de segmentation (BraTS, Medical Segmentation Decathlon, LIDC-IDRI). Ce rapport décrit ce qui est déjà
+mesuré sur ces jeux et les tâches qu'ils servent. Il se régénère seul quand un jeu arrive ou change : les sections
+d'un jeu dont les images ne sont pas encore téléchargées le disent.
+\end{abstract}
+
+\section{Les jeux et leur rôle}
+
+\begin{table}[H]
+\centering\small
+{\footnotesize%
+\begin{tabular}{@{}P{2.9cm}P{2cm}P{2.1cm}P{3.8cm}P{3.9cm}@{}}
+\toprule
+Jeu & Cancer & Modalité & Annotations & Tâches visées \\
+\midrule
+BraTS (2021, via 2023 GLI) & gliomes & IRM 4 séquences & nécrose, œdème, rehaussement & segmentation 3D (E1--E3) \\
+MSD Task01 BrainTumour & gliomes & IRM 4 séquences & œdème, non rehaussé, rehaussé & segmentation, essais rapides \\
+MSD Task03 Liver & foie (LiTS) & CT & foie, tumeur & segmentation, transfert IRM vers CT (E4) \\
+LIDC-IDRI & nodules pulmonaires & CT thoracique & contours de 1 à 4 radiologues, malignité 1--5 & détection, segmentation, caractérisation \\
+\bottomrule
+\end{tabular}}
+\caption{Jeux de la phase 1. CAMELYON16, CPTAC et Duke-Breast-Cancer-MRI viendront aux phases 3 et 4
+(histologie, clinique, stadification).}
+\end{table}
+
+Les découpages sont fixés une fois pour toutes, 70/15/15 \textbf{par patient} : un patient n'apparaît jamais
+dans deux ensembles, ce qu'un test automatique vérifie.
+
+\begin{table}[H]
+\centering\small
+\tableSplits
+\caption{Découpages fixés (cas / patients). Un cas MSD compte comme un patient (pas d'identifiant publié) ;
+pour LIDC, 8 patients ont deux scanners et restent ensemble.}
+\end{table}
+
+Deux pièges structurent la suite :
+\begin{itemize}
+\item \textbf{MSD BrainTumour reprend des patients de BraTS 2016--2017}, donc présents dans BraTS 2021 : on ne peut
+  pas entraîner sur l'un et tester sur l'autre sans table de correspondance des sujets (tâche T19g) ;
+\item \textbf{les labels diffèrent} : MSD code 1 œdème, 2 tumeur non rehaussée, 3 tumeur rehaussée ; BraTS code
+  1 nécrose, 2 œdème, 4 (ou 3 en 2023) tumeur rehaussée. Les régions du challenge (WT, TC, ET) se reconstruisent
+  différemment pour chaque jeu.
+\end{itemize}
+
+\section{LIDC-IDRI : nodules pulmonaires}
+
+\iflidc
+Les statistiques viennent de la base d'annotations pylidc, qui donne la géométrie et les annotations de tous les
+scanners sans les images : \lidcScans{} scanners CT de \lidcPatients{} patients, \lidcNodules{} nodules d'au moins
+3\,mm (annotations de lecteurs différents regroupées en un nodule). \lidcSansNodule{} scanners n'ont aucun nodule
+annoté, et \lidcContraste{}\,\% ont reçu un produit de contraste.
+
+\begin{table}[H]
+\centering\small
+\tableLidc
+\caption{Scanners et nodules de LIDC-IDRI. Pour un nodule : médiane des lecteurs qui l'ont tracé.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lidc_scans.pdf}
+\caption{Scanners : épaisseur de coupe, nombre de coupes et nombre de nodules, par ensemble. Les trois ensembles
+ont les mêmes distributions, ce qui valide le découpage stratifié.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{lidc_nodules.pdf}
+\caption{Nodules : diamètre (pointillé à 6\,mm), malignité médiane et nombre de lecteurs ayant tracé le nodule.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\tableLidcDiam
+\caption{Nodules par classe de diamètre.}
+\end{table}
+
+Ce que les chiffres imposent :
+\begin{itemize}
+\item \textbf{des cibles minuscules} : diamètre médian \lidcDiamMed{}\,mm, \lidcPetits{} nodules sous 6\,mm, dans des
+  volumes de plusieurs centaines de coupes. Le déséquilibre fond/nodule est extrême : la perte et l'échantillonnage
+  des patchs devront viser les nodules ;
+\item \textbf{une vérité terrain incertaine} : \lidcUnLecteur{} nodules n'ont été tracés que par un lecteur, et
+  \lidcQuatre{} par quatre ou plus (au-delà de 4 : nodules voisins fusionnés par le regroupement). La sensibilité se
+  mesurera par niveau d'accord ($\geq 1$, $\geq 3$ lecteurs) ;
+\item \textbf{une malignité surtout indéterminée} : \lidcBenin{} nodules bénins ($\leq 2$), \lidcIndet{} à 3 et
+  \lidcSuspect{} suspects ($\geq 4$) ; les autres ont une médiane non entière. Une tâche de caractérisation devra
+  écarter ou traiter à part la classe 3 ;
+\item \textbf{une géométrie hétérogène} : épaisseur de coupe de 0,6 à 5\,mm, d'où un rééchantillonnage obligatoire
+  avant tout modèle 3D.
+\end{itemize}
+
+Images converties à ce jour : \lidcConverties{} scanners sur \lidcScans{}. Le téléchargement complet (128\,Go) suit
+celui de MSD ; les statistiques d'intensité (unités Hounsfield) et de volume des masques de consensus s'ajouteront
+alors à ce rapport.
+\else
+Statistiques LIDC pas encore produites.
+\fi
+
+\textbf{Tâches visées.} Détection des nodules (RetinaNet, ou boîtes tirées de la segmentation ; T24, T25), avec la
+sensibilité par lésion comme métrique principale ; segmentation sur le masque de consensus à 50\,\% des lecteurs ;
+caractérisation de la malignité si la classe 3 est traitée proprement.
+
+\section{MSD BrainTumour}
+
+\ifmsdbrain
+\casMsdBrain{} cas annotés analysés.
+
+\begin{table}[H]
+\centering\small
+\tableMsdBrain
+\caption{MSD BrainTumour : volumes des régions reconstruites (WT = 1+2+3, TC = 2+3, ET = 3).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{msd_brain_volumes.pdf}
+\caption{MSD BrainTumour : volume des régions par ensemble (échelle log).}
+\end{figure}
+\else
+\ifmsdpartiel
+\textbf{Jeu en cours de téléchargement.} Les \msdpCas{} premiers volumes complets de l'archive (images sans leurs
+masques, qui viennent plus loin dans l'archive) donnent déjà la géométrie : tous en \msdpForme{}, voxels de
+\msdpEsp{}\,mm, orientation \msdpOrient{}. Les volumes sont recalés, crâne retiré et rééchantillonnés à 1\,mm
+isotrope par les organisateurs : volume du cerveau \msdpCerveau{}\,mL (médiane [Q1 ; Q3]).
+
+\begin{table}[H]
+\centering\small
+\tableMsdPartiel
+\caption{Intensités dans le cerveau (voxels non nuls), par séquence : centiles par volume, puis médiane [Q1 ; Q3]
+sur les volumes. Unités arbitraires de l'IRM.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\linewidth]{msd_brain_intensites.pdf}
+\caption{Médiane et 99e centile des intensités dans le cerveau, un point par volume.}
+\end{figure}
+
+Les intensités IRM n'ont pas d'unité absolue et varient d'un volume à l'autre : la normalisation par volume (ou
+par région du cerveau) prévue au prétraitement est nécessaire.
+\else
+Images pas encore téléchargées.
+\fi
+\fi
+
+\textbf{Tâches visées.} Jeu d'essai rapide (petit, format NIfTI prêt) pour la chaîne d'entraînement sur Colab (T19d,
+T19f), puis segmentation 3D. Sa place exacte dépend de la correspondance avec BraTS (T19g).
+
+\section{MSD Liver}
+
+\ifmsdliver
+\casMsdLiver{} cas annotés analysés.
+
+\begin{table}[H]
+\centering\small
+\tableMsdLiver
+\caption{MSD Liver : foie (avec tumeur) et tumeur seule.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{msd_liver_volumes.pdf}
+\caption{MSD Liver : volume du foie et des tumeurs par ensemble (échelle log).}
+\end{figure}
+\else
+Téléchargement en attente (29\,Go, après MSD BrainTumour). D'après la description du jeu : 131 scanners CT annotés
+(foie et tumeur, cas issus de LiTS) et 70 sans annotation.
+\fi
+
+\textbf{Tâches visées.} Segmentation du foie et des tumeurs avec fenêtrage CT propre au foie (E1 sur MSD Liver, T22) ;
+transfert de l'encodeur appris sur l'IRM cérébrale vers le CT hépatique, contre un entraînement de zéro (E4, T30).
+
+\section{BraTS}
+
+\ifbrats
+\casBrats{} cas analysés.
+
+\begin{table}[H]
+\centering\small
+\tableBrats
+\caption{BraTS : régions WT, TC, ET.}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\linewidth]{brats2021_volumes.pdf}
+\caption{BraTS : volume des régions par ensemble (échelle log).}
+\end{figure}
+\else
+Téléchargement en cours. BraTS 2021 n'est plus téléchargeable sur Synapse ; ses 1\,251 cas d'entraînement sont
+repris dans BraTS 2023 Adult Glioma (13,2\,Go, licence CC BY-NC 4.0, accord accepté). Quatre séquences IRM par cas
+(T1, T1 avec injection, T2, FLAIR) et des masques à trois labels, à vérifier à l'arrivée.
+\fi
+
+\textbf{Tâches visées.} Jeu principal de la segmentation : baseline 3D U-Net (E1, T20), nnU-Net sur le même découpage
+(E2, T21), Swin UNETR léger si la mémoire le permet (E3, T23) ; Dice, IoU et HD95 par région, comparés aux valeurs
+publiées. Préalable : la correspondance des sujets avec MSD BrainTumour (T19g).
+
+\section{Ce qui vient ensuite}
+
+\begin{enumerate}
+\item À l'arrivée de chaque jeu : conversion, statistiques d'image (géométrie, intensités, volumes des lésions,
+  nombre de lésions par cas), envoi de l'archive sur le Drive pour Colab ; ce rapport se met à jour seul.
+\item Phase 2 : premiers modèles de segmentation et de détection, sensibilité par lésion d'abord.
+\item Phases 3 et 4 : encodeur partagé et têtes par cancer, puis audit des données cliniques (CPTAC) avant toute
+  stadification : un label de segmentation n'est pas un label de stade.
+\end{enumerate}
+
+\section*{Sources et licences}
+
+MSD : Simpson et al., arXiv:1902.09063, CC BY-SA 4.0. LIDC-IDRI : Armato III et al., TCIA,
+DOI 10.7937/K9/TCIA.2015.LO9QL9SX, CC BY 3.0. BraTS : Baid et al. 2021 (arXiv:2107.02314), Menze et al. 2015,
+Bakas et al. 2017 ; usage non commercial. Aucune image ni identifiant de cas n'apparaît dans ce rapport : seulement
+des agrégats.
+
+\end{document}
