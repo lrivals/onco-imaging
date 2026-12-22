@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onco-imaging"
+version = "0.1.0"
+description = "Prototype de recherche : segmentation et caractérisation de tumeurs en imagerie médicale (pas un outil de diagnostic)"
+readme = "README.md"
+requires-python = ">=3.10"
+# Dépendances larges, pour Colab (qui fournit son propre torch) ; versions figées : requirements.txt.
+dependencies = [
+  "monai>=1.6",
+  "torchio>=1.2",
+  "SimpleITK>=2.4",
+  "nibabel>=5.2",
+  "pydicom>=3.0",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "pyyaml>=6.0",
+  "mlflow>=2.16",
+  "requests>=2.31",
+  "pylidc>=0.2.3",
+  "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "nbformat>=5.10", "nbclient>=0.10", "ipykernel>=6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+  "ignore::DeprecationWarning:pylidc.*",
+  "ignore:.*declarative_base.*",
+  "ignore:.*pkg_resources.*",
+]

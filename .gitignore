@@ -1,4 +1,6 @@
-data/
+data/*
+!data/splits/
+data_archives/
 checkpoints/
 experiments/
 mlruns/
@@ -15,3 +17,4 @@ mlruns/
 __pycache__/
 .ipynb_checkpoints/
 .venv/
+*.egg-info/
