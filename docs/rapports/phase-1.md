@@ -23,16 +23,16 @@
   téléchargé ni envoyé sur le Drive ; `~/.synapseConfig` est toujours absent. T19c, T19d, T14 et T19g
   n'ont donc pas avancé.
 - BraTS : les données 2021 sont archivées sur Synapse ; accord BraTS 2023 accepté le 22/12,
-  téléchargement par BraTS 2023 GLI en file de calcul (f1e9, 23/12 vers 09:54).
+  téléchargement par BraTS 2023 GLI en cours depuis le 22/12 à 15:12 (tâche b339).
 - Attend Léonard : la session Colab (T19f).
 
 ## Jeux de données
 
 | Jeu | Licence, accès | En local | Sur le Drive | Split |
 |---|---|---|---|---|
-| MSD Task01 BrainTumour | CC BY-SA 4.0, libre | non : chaîne c867 en file | après c867 (7,6 Go, tient) | fixé : 484 patients |
-| MSD Task03 Liver | CC BY-SA 4.0, libre | non : chaîne 2103 en file | jamais (T19e) : Colab le télécharge directement du miroir AWS | fixé : 131 patients |
-| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; chaîne 14e8 en file | non (T19e) : LIDC reste hors Colab, lieu d'entraînement choisi en phase 2 | fixé : 1 010 patients, 1 018 scans |
+| MSD Task01 BrainTumour | CC BY-SA 4.0, libre | non : en cours (b339, 22/12) | après MSD Brain (7,6 Go, tient) | fixé : 484 patients |
+| MSD Task03 Liver | CC BY-SA 4.0, libre | non : dans b339, après MSD Brain | jamais (T19e) : Colab le télécharge directement du miroir AWS | fixé : 131 patients |
+| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; le reste dans b339, en dernier | non (T19e) : LIDC reste hors Colab, lieu d'entraînement choisi en phase 2 | fixé : 1 010 patients, 1 018 scans |
 | BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés | non : compte Synapse à créer (T11) | — | — (après T19g) |
 | CAMELYON16, CPTAC, Duke | CC0 ; CC BY 4.0 ; CC BY-NC 4.0 | non (phases 4, priorité basse) | — | — |
 
@@ -98,7 +98,7 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 - **Testé** : aller-retour pack/unpack, liens suivis, `prepare_data` par un Drive simulé (tests). Accès
   rclone réel : dossiers `OncoImaging/data` et `OncoImaging/runs` créés, `README.txt` déposé (dossier
   privé, non partagé), place libre lue (24,8 Go).
-- **Pas encore testé** : l'envoi réel d'une archive (msd_brain, fin de la chaîne c867) et tout ce qui
+- **Pas encore testé** : l'envoi réel d'une archive (msd_brain, fin de l'étape MSD Brain de b339) et tout ce qui
   se passe sur Colab (T19f).
 - Décision T19e (22/12) : pas d'archive LIDC sur le Drive ; MSD Liver ne passe pas par le Drive, Colab
   le télécharge depuis le miroir AWS (`prepare_data`, MD5 vérifié).
@@ -113,12 +113,18 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 
 ## Tâches en file de calcul
 
-| Tâche | Contenu | Départ prévu | Journal |
-|---|---|---|---|
-| c867 | MSD Brain : téléchargement, contrôle du split, statistiques, envoi Drive | 23/12 vers 05:12 | `data/logs/prepare_msd_brain.log` |
-| 2103 | MSD Liver : téléchargement, contrôle du split, statistiques | 23/12 vers 09:54 | `data/logs/prepare_msd_liver.log` |
-| 14e8 | LIDC : téléchargement (~20 h), conversion, statistiques | 23/12 vers 05:12, fin ~24/12 | `data/logs/prepare_lidc.log` |
-| f1e9 | BraTS 2021 par BraTS 2023 GLI : téléchargement (13,2 Go), contrôle des 1 251 cas, table de correspondance | 23/12 vers 09:54 | `data/logs/download_brats2021.log` |
+Les quatre tâches prévues pour le 23/12 (c867, 2103, 14e8, f1e9) sont remplacées le 22/12 par une
+seule, **b339**, partie à 15:12 : la file était bloquée jusqu'au soir derrière une tâche lourde d'un
+autre projet. Mêmes commandes et mêmes journaux, dans cet ordre :
+
+| Étape | Contenu | Journal |
+|---|---|---|
+| 1a | BraTS 2021 par BraTS 2023 GLI : téléchargement (13,2 Go), contrôle des 1 251 cas, table de correspondance | `data/logs/download_brats2021.log` |
+| 1b (en parallèle) | MSD Brain : téléchargement, contrôle du split, statistiques, envoi Drive | `data/logs/prepare_msd_brain.log` |
+| 2 | MSD Liver : téléchargement, contrôle du split, statistiques | `data/logs/prepare_msd_liver.log` |
+| 3 | LIDC : téléchargement (~20 h), conversion, statistiques | `data/logs/prepare_lidc.log` |
+
+Fin estimée : BraTS et MSD Brain le 22/12 vers 16:30, MSD Liver dans la soirée, LIDC le 23/12.
 
 Ces tâches tournent dans la copie de travail : **les chemins MSD et LIDC de son code ne doivent pas
 changer** jusqu'à leur fin. Elle est passée sur `phase-1-suite` après la fusion ; depuis, seul le cas
@@ -181,12 +187,12 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
 
 1. **T11 — accès BraTS sur Synapse** : compte, jeton et équipe
    « BraTS 2021 Participants Staging », accord BraTS 2023 (CC BY-NC) : faits le 22/12. Le
-   téléchargement est en file (f1e9) ; ensuite T19g.
+   téléchargement est en cours (b339) ; ensuite T19g.
 2. **T19f — session Colab** : ouvrir
    <https://colab.research.google.com/github/lrivals/onco-imaging/blob/main/notebooks/colab_template.ipynb>
    avec un GPU, garder `REV = "main"` et mettre `DATASET = "msd_brain"` dans la cellule de
    préparation, tout exécuter, interrompre pendant l'entraînement, relancer, et vérifier que
    l'entraînement reprend après la dernière epoch et que `experiments/<RUN>` apparaît dans
    `MyDrive/OncoImaging/runs/`. Demande que l'archive msd_brain soit sur le Drive (fin de la chaîne
-   c867, 23/12).
+   b339, attendue le 22/12 vers 16:30).
 3. Choisir une licence pour le dépôt public (aucune aujourd'hui).
