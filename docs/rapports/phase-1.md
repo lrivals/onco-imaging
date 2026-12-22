@@ -1,6 +1,6 @@
 # Phase 1 — Données : compte rendu
 
-22/12/2026. Branche `phase-1-donnees` fusionnée dans `main` le 22/12
+22/12/2026, mis à jour le 23/12. Branche `phase-1-donnees` fusionnée dans `main` le 22/12
 ([#1](https://github.com/lrivals/onco-imaging/pull/1)) ; la suite de la phase passe par la branche
 `phase-1-suite`. Tâches T10 à T19e ; relecture de la branche faite (voir « Relecture »). Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
 
@@ -8,39 +8,39 @@
 
 - Le code de la chaîne de données est écrit et testé : environnement figé, téléchargements (MSD, LIDC),
   conversion DICOM → NIfTI RAS avec contrôle de géométrie, splits par patient, statistiques, archives
-  Drive, gabarit de notebook Colab avec reprise. **46 tests passent** (`.venv/bin/python -m pytest`,
+  Drive, gabarit de notebook Colab avec reprise. **53 tests passent** (`.venv/bin/python -m pytest`,
   données synthétiques, ~1 min), dont 7 ajoutés par la relecture.
 - Les splits des trois jeux sont **fixés et versionnés** (`data/splits/`), alors qu'aucun jeu n'est encore
   complet en local : les listes de cas viennent de `dataset.json` (lu en tête des tars MSD) et de la base
   d'annotations pylidc (LIDC).
-- Les téléchargements sont **en file de calcul** et n'avaient pas démarré le 22/12 à 11:35 (départ prévu
-  le 23/12 vers 05:12) : la ligne plafonne à 1-4 Mo/s, d'où des heures pour MSD et environ 20 h pour
-  LIDC (128 Go). Rien n'a encore été envoyé sur le Drive ; les statistiques MSD et l'essai sur données
-  réelles (T19c, T19d) suivront.
+- **Données en local le 22/12 au soir** : Léonard a téléchargé lui-même les archives BraTS 2023 GLI,
+  la table de correspondance BraTS 2023 ↔ 2017, MSD Brain et MSD Liver (MD5 vérifiés). La tâche 3cb9
+  (22:53 à 23:40) les a extraites et contrôlées : **BraTS 1 251 cas, MSD Brain 484 cas annotés,
+  MSD Liver 131**, splits inchangés, statistiques MSD écrites, msd_brain envoyé sur le Drive.
+- BraTS : labels réels 1 nécrose, 2 œdème, 3 rehaussement (le 4 de BraTS 2021 est renuméroté 3).
+- **Essai réel du notebook (T19d) fait le 23/12** : MSD Brain, 4 cas par split, 1 epoch sur CPU en 87 s.
+- LIDC : seules 2 séries DICOM sur 1 018 sont là ; Léonard a arrêté les téléchargements le 22/12,
+  la suite est à relancer par lui.
 - Décisions du 22/12 : BraTS 2021 par Synapse ; LIDC hors Colab pour l'instant ; MSD Liver téléchargé
   directement sur Colab (T19e).
-- Point du 22/12 à 13:30 : les trois chaînes sont toujours en file (départ le 23/12), rien n'est
-  téléchargé ni envoyé sur le Drive ; `~/.synapseConfig` est toujours absent. T19c, T19d, T14 et T19g
-  n'ont donc pas avancé.
-- BraTS : les données 2021 sont archivées sur Synapse ; accord BraTS 2023 accepté le 22/12,
-  téléchargement par BraTS 2023 GLI en cours depuis le 22/12 à 15:12 (tâche b339).
 - Attend Léonard : la session Colab (T19f).
 
 ## Jeux de données
 
 | Jeu | Licence, accès | En local | Sur le Drive | Split |
 |---|---|---|---|---|
-| MSD Task01 BrainTumour | CC BY-SA 4.0, libre | non : en cours (b339, 22/12) | après MSD Brain (7,6 Go, tient) | fixé : 484 patients |
-| MSD Task03 Liver | CC BY-SA 4.0, libre | non : dans b339, après MSD Brain | jamais (T19e) : Colab le télécharge directement du miroir AWS | fixé : 131 patients |
-| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; le reste dans b339, en dernier | non (T19e) : LIDC reste hors Colab, lieu d'entraînement choisi en phase 2 | fixé : 1 010 patients, 1 018 scans |
-| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés | non : compte Synapse à créer (T11) | — | — (après T19g) |
+| MSD Task01 BrainTumour | CC BY-SA 4.0, libre | oui, 22/12 (484 cas annotés + 266 sans label) | oui, 22/12 à 23:08 (7,6 Go, taille vérifiée) | fixé : 484 patients |
+| MSD Task03 Liver | CC BY-SA 4.0, libre | oui, 22/12 (131 cas annotés + 70 sans label) | jamais (T19e) : Colab le télécharge directement du miroir AWS | fixé : 131 patients |
+| LIDC-IDRI | CC BY 3.0, libre | 2 séries sur 1 018 (essai) ; téléchargement arrêté par Léonard le 22/12 | non (T19e) : LIDC reste hors Colab, lieu d'entraînement choisi en phase 2 | fixé : 1 010 patients, 1 018 scans |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés | oui, 22/12 (copie BraTS 2023 GLI, 1 251 cas, 13,2 Go) | non (14 Go libres sur le Drive) | — (T19g) |
 | CAMELYON16, CPTAC, Duke | CC0 ; CC BY 4.0 ; CC BY-NC 4.0 | non (phases 4, priorité basse) | — | — |
 
 Détail des licences, citations et pièges : [docs/donnees.md](../donnees.md). Deux pièges à retenir :
 
 - **MSD Brain reprend des patients de BraTS 2016-2017**, donc présents dans BraTS 2021 : ne pas entraîner
   sur l'un et tester sur l'autre sans table de correspondance (T19g). Ses labels (1 œdème, 2 non rehaussé,
-  3 rehaussé) ne sont pas ceux de BraTS (1 nécrose, 2 œdème, 4 rehaussé).
+  3 rehaussé) ne sont pas ceux de BraTS (1 nécrose, 2 œdème, 4 rehaussé en 2021, 3 dans la copie
+  BraTS 2023 utilisée ici).
 - **LIDC : 8 patients ont deux scanners** ; le découpage les garde ensemble.
 
 ## Splits (T17)
@@ -75,9 +75,15 @@ LIDC-IDRI, d'après la base pylidc ([docs/stats/lidc.md](../stats/lidc.md), par 
 - HU minimales à −2 048 et −3 024 : remplissage hors du champ de vue, à écrêter (fenêtre du gabarit :
   −1 000 à 400 HU).
 
-MSD et le reste de LIDC : les tableaux (géométrie, intensités, voxels par classe, volumes tumoraux en mL,
-nombre de lésions par composantes connexes, plus grande lésion, déséquilibre) seront produits en fin de
-chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
+MSD Brain et MSD Liver (images réelles, 23/12) : [docs/stats/msd_brain.md](../stats/msd_brain.md),
+[docs/stats/msd_liver.md](../stats/msd_liver.md), par split.
+
+- MSD Brain : 240 × 240 × 155 à 1 mm et RAS pour les 484 cas. Tumeur entière (WT) médiane 94 mL,
+  1 voxel sur 95 ; tumeur rehaussée (ET) 1 voxel sur 582, **absente dans 12 cas**.
+- MSD Liver : 512 × 512, 74 à 987 coupes, coupes de 0,7 à 5 mm (médiane 1), tout en RAS. Foie et
+  tumeur médiane 1,6 L ; **tumeur absente dans 13 cas sur 131**, 1 voxel sur 4 345 en médiane. HU
+  jusqu'à −2 048 hors champ de vue, à écrêter comme pour LIDC.
+- Le reste de LIDC (images) attend le téléchargement DICOM.
 
 ## Conversion DICOM → NIfTI (T16)
 
@@ -98,8 +104,8 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 - **Testé** : aller-retour pack/unpack, liens suivis, `prepare_data` par un Drive simulé (tests). Accès
   rclone réel : dossiers `OncoImaging/data` et `OncoImaging/runs` créés, `README.txt` déposé (dossier
   privé, non partagé), place libre lue (24,8 Go).
-- **Pas encore testé** : l'envoi réel d'une archive (msd_brain, fin de l'étape MSD Brain de b339) et tout ce qui
-  se passe sur Colab (T19f).
+- **Envoi réel vérifié** : `msd_brain.tar` (7 608 227 840 octets) envoyé le 22/12 à 23:08, même taille
+  sur le Drive et dans `data_archives/`. **Pas encore testé** : tout ce qui se passe sur Colab (T19f).
 - Décision T19e (22/12) : pas d'archive LIDC sur le Drive ; MSD Liver ne passe pas par le Drive, Colab
   le télécharge depuis le miroir AWS (`prepare_data`, MD5 vérifié).
 - Gabarit `notebooks/colab_template.ipynb`, généré par `tools/build_notebooks.py`. Il clone le dépôt,
@@ -108,28 +114,28 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
   aléatoires, identifiant MLflow. Les sorties sont copiées sur le Drive toutes les 10 min.
 - **Exécuté en local** sur le jeu synthétique : arrêt après 1 epoch, puis relance qui reprend à
   l'epoch 2 avec le même run MLflow (test `test_notebook_runs_locally_and_resumes`). Une config modifiée
-  (hors nombre d'epochs) est refusée à la reprise. L'essai sur un petit échantillon réel attend les
-  données (T19d).
+  (hors nombre d'epochs) est refusée à la reprise. **Essai réel (T19d, 23/12)** : `ONCO_DATASET=msd_brain ONCO_MAX_CASES=4
+  ONCO_EPOCHS=1`, notebook exécuté en local de bout en bout en 87 s sur CPU (3 fils) : 4 cas par split,
+  4 canaux et 4 classes lus, checkpoint, `history.csv`, `summary.json` et run MLflow écrits. Le Dice
+  de validation (0,011 après 1 epoch sur 4 cas) ne mesure rien, seule la chaîne est vérifiée.
 
-## Tâches en file de calcul
+## Téléchargements (22/12)
 
-Les quatre tâches prévues pour le 23/12 (c867, 2103, 14e8, f1e9) sont remplacées le 22/12 par une
-seule, **b339**, partie à 15:12 : la file était bloquée jusqu'au soir derrière une tâche lourde d'un
-autre projet. Mêmes commandes et mêmes journaux, dans cet ordre :
+La tâche b339 (téléchargements par le réseau, partie à 15:12) a été arrêtée le soir à la demande de
+Léonard, avec les tâches qu'elle remplaçait. **Léonard a téléchargé les archives lui-même** ; leurs MD5 ont été vérifiés (MSD : sommes de MONAI ; BraTS : sommes de Synapse) avant de
+les placer dans `data/downloads/`. La tâche **3cb9** (22:53 à 23:40, terminée sans erreur) a ensuite
+repris les mêmes chaînes, qui ont reconnu les archives déjà là au lieu de les retélécharger :
 
-| Étape | Contenu | Journal |
+| Étape | Résultat | Journal |
 |---|---|---|
-| 1a | BraTS 2021 par BraTS 2023 GLI : téléchargement (13,2 Go), contrôle des 1 251 cas, table de correspondance | `data/logs/download_brats2021.log` |
-| 1b (en parallèle) | MSD Brain : téléchargement, contrôle du split, statistiques, envoi Drive | `data/logs/prepare_msd_brain.log` |
-| 2 | MSD Liver : téléchargement, contrôle du split, statistiques | `data/logs/prepare_msd_liver.log` |
-| 3 | LIDC : téléchargement (~20 h), conversion, statistiques | `data/logs/prepare_lidc.log` |
+| BraTS (en parallèle) | « déjà téléchargé, MD5 correct » pour le zip et la table ; 1 251 cas, 4 modalités et la segmentation ; témoin écrit | `data/logs/download_brats2021.log` |
+| MSD Brain | 484 + 266 cas ; split inchangé ; statistiques ; envoi Drive vérifié (23:08) | `data/logs/prepare_msd_brain.log` |
+| MSD Liver | 131 + 70 cas ; split inchangé ; statistiques (pas d'envoi Drive, décision T19e) | `data/logs/prepare_msd_liver.log` |
 
-Fin estimée : BraTS et MSD Brain le 22/12 vers 16:30, MSD Liver dans la soirée, LIDC le 23/12.
-
-Ces tâches tournent dans la copie de travail : **les chemins MSD et LIDC de son code ne doivent pas
-changer** jusqu'à leur fin. Elle est passée sur `phase-1-suite` après la fusion ; depuis, seul le cas
-`brats2021` a été ajouté (et synapseclient dans l'environnement, 50 tests verts). Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
-relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à committer (T19c).
+`tools/get_datasets.sh check` le 23/12 : msd_brain, msd_liver et brats2021 prêts ; lidc_dicom et
+lidc absents. Le téléchargement BraTS par Synapse reprend désormais un fichier interrompu au lieu de
+repartir de zéro ; le fichier partiel de la première tentative (10,5 Go) a été supprimé à la demande
+de Léonard. Les archives complètes restent dans `data/downloads/` (~50 Go, hors git).
 
 ## Choix faits en route (à relire)
 
@@ -155,13 +161,17 @@ relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à co
   l'archive d'entraînement BraTS 2023 GLI et la table de correspondance (noms vérifiés dans le
   dossier), avec contrôle MD5, puis chaque cas est vérifié (4 modalités et la segmentation, 1 251 cas)
   avant le témoin. Testé sur de fausses archives (zip 2023 et tar 2021 ; complète, cas manquant,
-  modalité manquante). Le rangement interne du zip n'est pas encore vu : le contrôle tolère un dossier
-  parent. synapseclient 4.15.0 est figé ; il a fait passer `Deprecated` en 1.3.1
+  modalité manquante). Rangement vu sur les vraies données :
+  `ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData/BraTS-GLI-xxxxx-000/` (détail dans
+  [docs/donnees.md](../donnees.md)). synapseclient 4.15.0 est figé ; il a fait passer `Deprecated` en 1.3.1
   (seul torchio s'en sert, il accepte ≥ 1.2) et setuptools en 80.10.2 (la dernière qui garde
-  `pkg_resources`, dont pylidc a besoin). 50 tests passent.
-- T19g (correspondance MSD Brain ↔ BraTS 2021, puis split BraTS par patient aligné sur
-  `data/splits/msd_brain.csv`) attend les données. Le gabarit refuse déjà les labels BraTS non
-  contigus (0, 1, 2, 4) : à renuméroter avant l'entraînement.
+  `pkg_resources`, dont pylidc a besoin).
+- Données vérifiées le 23/12 : 3 segmentations lues avec nibabel ont les valeurs 0, 1, 2, 3
+  (240 × 240 × 155, 1 mm). Les labels sont donc contigus, mais **leur sens diffère de MSD Brain**
+  (BraTS 1 nécrose, 2 œdème, 3 rehaussé ; MSD 1 œdème, 2 non rehaussé, 3 rehaussé) : à renuméroter
+  pour combiner les deux jeux. La table de correspondance donne l'identifiant BraTS 2017 de 285 cas.
+- T19g (correspondance MSD Brain ↔ BraTS, puis split BraTS par patient aligné sur
+  `data/splits/msd_brain.csv`, vérifié par `splits.check_disjoint`) peut commencer : les données sont là.
 
 ## Relecture de la branche (T19)
 
@@ -185,14 +195,13 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
 
 ## Ce qui attend Léonard
 
-1. **T11 — accès BraTS sur Synapse** : compte, jeton et équipe
-   « BraTS 2021 Participants Staging », accord BraTS 2023 (CC BY-NC) : faits le 22/12. Le
-   téléchargement est en cours (b339) ; ensuite T19g.
-2. **T19f — session Colab** : ouvrir
+1. **T19f — session Colab** : ouvrir
    <https://colab.research.google.com/github/lrivals/onco-imaging/blob/main/notebooks/colab_template.ipynb>
    avec un GPU, garder `REV = "main"` et mettre `DATASET = "msd_brain"` dans la cellule de
    préparation, tout exécuter, interrompre pendant l'entraînement, relancer, et vérifier que
    l'entraînement reprend après la dernière epoch et que `experiments/<RUN>` apparaît dans
-   `MyDrive/OncoImaging/runs/`. Demande que l'archive msd_brain soit sur le Drive (fin de la chaîne
-   b339, attendue le 22/12 vers 16:30).
+   `MyDrive/OncoImaging/runs/`. L'archive msd_brain est sur le Drive depuis le 22/12 à 23:08.
+2. **LIDC DICOM (T15)** : relancer le téléchargement quand la ligne le permet
+   (`tools/get_datasets.sh download lidc_dicom`, ~128 Go, reprend où il s'est arrêté), puis
+   `scripts/prepare_dataset.sh lidc`.
 3. Choisir une licence pour le dépôt public (aucune aujourd'hui).
