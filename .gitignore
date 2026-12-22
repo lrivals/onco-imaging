@@ -1,0 +1,17 @@
+data/
+checkpoints/
+experiments/
+mlruns/
+*.nii
+*.nii.gz
+*.dcm
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.svs
+*.tif
+*.tiff
+__pycache__/
+.ipynb_checkpoints/
+.venv/
