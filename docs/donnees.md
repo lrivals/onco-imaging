@@ -18,7 +18,7 @@ Règles communes au projet :
 | MSD Task01 BrainTumour | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 7,6 Go | split fixé ; téléchargement en file de calcul |
 | MSD Task03 Liver | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 28,9 Go | split fixé ; téléchargement en file de calcul |
 | LIDC-IDRI | CC BY 3.0 | libre, sans compte (API TCIA) | 128 Go (CT seuls) | split fixé ; 2 séries sur 1 018 ; reste en file |
-| BraTS 2021 | Synapse : CC BY-NC (conditions du projet) ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | **à obtenir (T11)** |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | **à obtenir (T11)** |
 | CAMELYON16 | CC0 1.0 | libre, sans compte (AWS) | ~900 Go | phase 4 (T45), rien de téléchargé |
 | CPTAC (ex. CPTAC-LUAD) | CC BY 4.0 (v13, images) | libre (TCIA) ; clinique sur PDC/GDC | LUAD : 45 Go radiologie, 431 Go lames | phase 4 (T40), rien de téléchargé |
 | Duke-Breast-Cancer-MRI | **CC BY-NC 4.0** | libre (TCIA) | 369 Go | priorité basse, rien de téléchargé |
@@ -85,9 +85,28 @@ Deux voies, mêmes images de segmentation :
    classification) passe par IBM Aspera (faspex) : client à installer, téléchargement lancé depuis le
    navigateur. Les DICOM sources de TCGA, IvyGAP, CPTAC et ACRIN y sont en accès contrôlé (non requis).
 
-Recommandation : Synapse (11 fois moins lourd, format du challenge, téléchargement scriptable une
-fois le jeton créé). Citation : Baid et al., [arXiv:2107.02314](https://arxiv.org/abs/2107.02314),
-plus les articles BraTS demandés par l'accord.
+Voie retenue le 22/12/2026 : **Synapse** (11 fois moins lourd, format du challenge, téléchargement
+scriptable une fois le jeton créé).
+
+Conditions publiées sur la page « Rules & Resources » du projet Synapse BraTS 2021 (wiki lu le
+22/12/2026 par l'API publique de Synapse, sans compte) :
+
+- respecter les conditions d'utilisation de Synapse (Synapse Governance) et le règlement des
+  challenges DREAM ;
+- **remerciement imposé**, mot pour mot : « Data used in this publication were obtained as part of
+  the RSNA-ASNR-MICCAI Brain Tumor Segmentation (BraTS) Challenge project through Synapse ID
+  (syn25829070). » ;
+- **citations imposées** dans toute recherche qui utilise les données : Baid et al. 2021
+  ([arXiv:2107.02314](https://arxiv.org/abs/2107.02314)) ; Menze et al., IEEE TMI 34(10), 2015
+  (DOI 10.1109/TMI.2014.2377694) ; Bakas et al., Sci. Data 4:170117, 2017
+  (DOI 10.1038/sdata.2017.117) ; et, si la revue accepte les citations de données, Bakas et al.,
+  TCIA 2017, TCGA-GBM (DOI 10.7937/K9/TCIA.2017.KLXWJJ1Q) et TCGA-LGG (DOI 10.7937/K9/TCIA.2017.GJQ7R0EF) ;
+- usage **non commercial** (la page précise que les résultats publiés sur MLPerf.org le restent) ;
+- données externes : permises pour une publication scientifique, à condition de le dire et de
+  donner aussi les résultats obtenus avec BraTS 2021 seul.
+
+L'accord à accepter sur les dossiers de données (licence exacte, ex. CC BY-NC) ne se lit qu'une fois
+connecté : **à recopier ici au moment de l'acceptation (T11)**.
 
 ## CAMELYON16 (phase 4)
 
@@ -118,7 +137,7 @@ plus les articles BraTS demandés par l'accord.
 
 | Jeu | Ce qu'il faut | Qui |
 |---|---|---|
-| BraTS 2021 (Synapse) | compte Synapse, acceptation des conditions, jeton personnel dans `~/.synapseConfig` | Léonard (T11) |
-| BraTS 2021 (TCIA, autre voie) | client IBM Aspera, téléchargement depuis le navigateur | Léonard (T11) |
+| BraTS 2021 (Synapse, voie retenue) | compte Synapse, acceptation des conditions, jeton personnel dans `~/.synapseConfig` | Léonard (T11) |
+| BraTS 2021 (TCIA, voie écartée) | client IBM Aspera, téléchargement depuis le navigateur | — |
 | CPTAC, données génomiques contrôlées | demande dbGaP | non requis |
 | MSD, LIDC-IDRI, CAMELYON16, CPTAC images, Duke | rien (accès libre) | — |
