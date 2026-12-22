@@ -69,7 +69,7 @@ def test_pack_missing_and_unknown(tmp_path):
 
 
 def test_download_without_hook_refused(tmp_path):
-    r = _sh("download", "brats2021", data_dir=tmp_path)
+    r = _sh("download", "lidc", data_dir=tmp_path)
     assert r.returncode != 0 and "pas de téléchargement direct" in r.stderr
 
 
@@ -126,3 +126,60 @@ def test_download_unreachable_writes_no_marker(tmp_path):
     env = dict(os.environ, DATA_DIR=str(data), MSD_URL="http://127.0.0.1:9")
     r = subprocess.run(["bash", str(SCRIPT), "download", DS], env=env, capture_output=True, text=True)
     assert r.returncode != 0 and not (data / ROOTDIR / ".complete").exists()
+
+
+# BraTS 2021 : faux tar rangé comme celui de Synapse (un dossier par cas, fichiers vides).
+BRATS_MODS = ("flair", "t1", "t1ce", "t2", "seg")
+
+
+def _fake_brats_tar(path: Path, n_cases=1251, drop=None):
+    """`drop` : (cas, modalité) absent du tar."""
+    import io
+    import tarfile
+
+    with tarfile.open(path, "w") as tf:
+        for i in range(n_cases):
+            case = f"BraTS2021_{i:05d}"
+            for m in BRATS_MODS:
+                if drop == (i, m):
+                    continue
+                tf.addfile(tarfile.TarInfo(f"{case}/{case}_{m}.nii.gz"), io.BytesIO(b""))
+    return path
+
+
+def _brats(tmp_path, tar):
+    data = tmp_path / "data"
+    env = dict(os.environ, DATA_DIR=str(data), BRATS_TAR=str(tar))
+    r = subprocess.run(["bash", str(SCRIPT), "download", "brats2021"], env=env, capture_output=True, text=True)
+    return r, data / "raw/brats2021/.complete"
+
+
+def test_download_brats_checks_every_case(tmp_path):
+    r, marker = _brats(tmp_path, _fake_brats_tar(tmp_path / "b.tar"))
+    assert r.returncode == 0 and marker.exists(), r.stdout + r.stderr
+    assert "1251 cas" in r.stdout
+    r, _ = _brats(tmp_path, tmp_path / "absent.tar")  # témoin présent : rien n'est relu
+    assert r.returncode == 0 and "déjà prêt" in r.stdout
+
+
+@pytest.mark.parametrize("n_cases, drop", [(1250, None), (1251, (7, "t1ce"))])
+def test_download_brats_incomplete_writes_no_marker(tmp_path, n_cases, drop):
+    r, marker = _brats(tmp_path, _fake_brats_tar(tmp_path / "b.tar", n_cases, drop))
+    assert r.returncode != 0 and not marker.exists(), r.stdout + r.stderr
+
+
+def test_download_brats_find_file():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("download_brats", drive_data.GET_DATASETS.parents[1]
+                                                  / "scripts" / "download_brats.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    entries = [("Training", "syn1", False), ("Training/BraTS2021_Training_Data.tar", "syn2", True),
+               ("Validation/BraTS2021_ValidationData.tar", "syn3", True)]
+    assert mod.find_file(entries, "BraTS2021_Training_Data.tar") == "syn2"
+    with pytest.raises(LookupError, match="ValidationData"):
+        mod.find_file(entries, "BraTS2021_Training_Data.zip")
+    with pytest.raises(LookupError, match="2 fichier"):
+        mod.find_file(entries + [("Copie/BraTS2021_Training_Data.tar", "syn4", True)],
+                      "BraTS2021_Training_Data.tar")

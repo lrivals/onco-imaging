@@ -1,0 +1,122 @@
+"""Téléchargement des données d'entraînement de BraTS 2021 (segmentation, tâche 1) depuis Synapse.
+
+Accès (docs/donnees.md) : compte Synapse membre de l'équipe des participants du défi BraTS 2021
+(deux accords à accepter), jeton personnel dans ~/.synapseConfig ou dans SYNAPSE_AUTH_TOKEN. Le
+jeton n'est ni affiché ni écrit ailleurs.
+
+Le fichier est cherché par son nom dans le dossier de données du défi, téléchargé dans un dossier
+temporaire (MD5 vérifié par synapseclient), puis renommé : un fichier présent est complet. Relancé,
+le script ne retélécharge pas un fichier dont le MD5 correspond.
+
+    python scripts/download_brats.py --out data/downloads [--name BraTS2021_Training_Data.tar]
+    python scripts/download_brats.py --list          # contenu du dossier de données
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import shutil
+import sys
+from pathlib import Path
+
+DATA_FOLDER = "syn25829070"  # dossier de données du projet syn25829067 (BraTS 2021 Challenge)
+DEFAULT_NAME = "BraTS2021_Training_Data.tar"
+NO_ACCESS = (
+    "accès refusé au dossier de données BraTS 2021 ({sid}) : rejoindre l'équipe « BraTS 2021 "
+    "Participants » sur Synapse en acceptant ses deux accords (docs/donnees.md)"
+)
+
+
+def walk(syn, parent: str, prefix: str = ""):
+    """(chemin, id, est_un_fichier) pour tout le contenu de `parent`, dossiers compris."""
+    for child in syn.getChildren(parent, includeTypes=["folder", "file"]):
+        path = f"{prefix}{child['name']}"
+        is_file = child["type"].endswith("FileEntity")
+        yield path, child["id"], is_file
+        if not is_file:
+            yield from walk(syn, child["id"], path + "/")
+
+
+def find_file(entries, name: str) -> str:
+    """Id du seul fichier qui porte ce nom ; erreur avec la liste des fichiers sinon."""
+    entries = list(entries)
+    hits = [sid for path, sid, is_file in entries if is_file and path.rsplit("/", 1)[-1] == name]
+    if len(hits) != 1:
+        files = "\n  ".join(path for path, _, is_file in entries if is_file) or "(aucun)"
+        raise LookupError(f"{len(hits)} fichier(s) nommé(s) {name} ; fichiers visibles :\n  {files}")
+    return hits[0]
+
+
+def md5sum(path: Path) -> str:
+    h = hashlib.md5()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 24), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def login():
+    import synapseclient
+
+    syn = synapseclient.Synapse(silent=True, skip_checks=True)
+    syn.login(silent=True)  # ~/.synapseConfig ou SYNAPSE_AUTH_TOKEN
+    return syn
+
+
+def listing(syn) -> list[tuple[str, str, bool]]:
+    from synapseclient.core.exceptions import SynapseHTTPError
+
+    try:
+        return list(walk(syn, DATA_FOLDER))
+    except SynapseHTTPError as e:
+        if e.response is not None and e.response.status_code == 403:
+            raise SystemExit(NO_ACCESS.format(sid=DATA_FOLDER)) from None
+        raise
+
+
+def download(syn, entries, name: str, out: Path) -> Path:
+    sid = find_file(entries, name)
+    entity = syn.get(sid, downloadFile=False)
+    expected = entity._file_handle.get("contentMd5")
+    target = out / name
+    if target.is_file() and expected and md5sum(target) == expected:
+        print(f"{name}: déjà téléchargé, MD5 correct")
+        return target
+    tmp = out / f".{name}.download"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    got = syn.get(sid, downloadLocation=str(tmp), ifcollision="overwrite.local")
+    path = Path(got.path)
+    if expected and md5sum(path) != expected:  # synapseclient le vérifie déjà : double contrôle
+        raise SystemExit(f"{name}: MD5 faux après téléchargement")
+    path.replace(target)
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(f"{name}: {target.stat().st_size / 1e9:.1f} Go, MD5 {expected}")
+    return target
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", type=Path, default=Path("data/downloads"))
+    ap.add_argument("--name", default=DEFAULT_NAME)
+    ap.add_argument("--list", action="store_true", help="afficher le contenu du dossier de données")
+    args = ap.parse_args(argv)
+
+    syn = login()
+    entries = listing(syn)
+    if args.list:
+        for path, sid, is_file in entries:
+            print(f"{sid}  {path}{'' if is_file else '/'}")
+        return 0
+    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        download(syn, entries, args.name, args.out)
+    except LookupError as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
