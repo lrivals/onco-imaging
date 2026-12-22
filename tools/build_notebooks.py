@@ -2,8 +2,8 @@
 
     .venv/bin/python tools/build_notebooks.py
 
-Le test tests/test_notebook.py vérifie que le notebook est à jour et l'exécute en local deux
-fois sur le jeu synthétique (arrêt après une epoch, puis reprise).
+Les tests de tests/test_training.py vérifient que le notebook est à jour et l'exécutent en
+local deux fois sur le jeu synthétique (arrêt après une epoch, puis reprise).
 """
 
 from __future__ import annotations
@@ -67,7 +67,11 @@ if COLAB:
     if not ROOT.exists():
         subprocess.run(["git", "clone", "-q", REPO_URL, str(ROOT)], check=True)
     subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], check=True)
-    subprocess.run(["git", "-C", str(ROOT), "checkout", "-q", REV], check=True)
+    # Branche : sa dernière version sur GitHub (même après un push en cours de session) ; sinon commit.
+    remote_ref = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "-q", "--verify", f"origin/{REV}"],
+                                capture_output=True).returncode == 0
+    subprocess.run(["git", "-C", str(ROOT), "checkout", "-q", f"origin/{REV}" if remote_ref else REV],
+                   check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(ROOT)], check=True)
     # MONAI 1.6.2 ne s'importe pas avec torch 2.16 : revenir à la 2.15 si besoin.
     if subprocess.run([sys.executable, "-c", "import monai"], capture_output=True).returncode != 0:
