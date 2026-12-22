@@ -26,10 +26,10 @@ Les tâches de chaque phase passent sur la fiche de suivi du projet quand la pha
 | T10 | Lire licences et conditions d'accès de BraTS, MSD, LIDC-IDRI, CAMELYON16, CPTAC ; noter dans `docs/donnees.md` ce qui demande une inscription ou un accord | @ia | M | fait |
 | T11 | Obtenir l'accès à BraTS 2021 : compte Synapse + acceptation des conditions + jeton dans `~/.synapseConfig` (recommandé, ~13 Go), ou client IBM Aspera pour la copie TCIA (142 Go) ; voir [donnees.md](donnees.md) | @toi | S | voie Synapse choisie le 22/12 ; attend le compte, l'accord BraTS 2021 et le jeton |
 | T12 | Créer l'environnement Python (PyTorch, MONAI, TorchIO, SimpleITK, NiBabel) et figer les versions | @ia | S | fait (torch 2.15.0 : MONAI 1.6.2 casse avec 2.16) |
-| T13 | Télécharger MSD Liver et MSD Brain (accès libre) dans `data/raw/` | @ia | M | en file de calcul (c867, 2103) |
-| T14 | Télécharger BraTS une fois l'accès obtenu | @attente(inscription BraTS) | M | |
-| T15 | Télécharger LIDC-IDRI (TCIA) | @ia | M | script fait, 2 séries sur 1 018 ; le reste en file (14e8, ~20 h) |
-| T16 | Scripts de conversion DICOM → NIfTI, contrôle d'orientation et d'espacement | @ia | M | fait ; vérifié sur 2 scanners réels |
+| T13 | Télécharger MSD Liver et MSD Brain (accès libre) dans `data/raw/` | @ia | M | en file de calcul (c867, 2103), départ prévu le 23/12 vers 05:12 et 09:54 |
+| T14 | Télécharger BraTS une fois l'accès obtenu | @attente(inscription BraTS) | M | voie Synapse ; après T11 (jeton), segmentation seule, 1 251 cas, ~13 Go |
+| T15 | Télécharger LIDC-IDRI (TCIA) | @ia | M | script fait, 2 séries sur 1 018 ; le reste en file (14e8, départ prévu le 23/12 vers 05:12, ~20 h) |
+| T16 | Scripts de conversion DICOM → NIfTI, contrôle d'orientation et d'espacement | @ia | M | fait ; vérifié sur 2 scanners réels ; cas aux masques non placés écartés de l'entraînement (`lidc.excluded_cases`) |
 | T17 | Splits 70/15/15 par patient, fixés dans `data/splits/`, avec un test qui refuse un patient présent dans deux splits | @ia | S | fait (MSD Brain, MSD Liver, LIDC) |
 | T18 | Statistiques des jeux : volumes, espacements, classes, déséquilibre, taille des tumeurs | @ia | M | outil fait ; LIDC (annotations) fait ; images MSD et LIDC après les téléchargements |
 | T19a | Archives Drive des jeux (skill drive-data-archives, montage d'ECV) : une archive tar par jeu dans `MyDrive/OncoImaging/data/`, `tools/get_datasets.sh`, envoi par rclone (remote `gdrive`) | @ia | M | fait ; envoi de msd_brain en fin de chaîne c867 |
@@ -37,7 +37,7 @@ Les tâches de chaque phase passent sur la fiche de suivi du projet quand la pha
 | T19c | Lire les résultats des chaînes c867, 2103, 14e8 (journaux `data/logs/prepare_*.log`), committer `docs/stats/` régénéré, relever les problèmes de géométrie de `conversion.csv`, dater l'envoi Drive dans `data-drive.md` | @ia | S | après les tâches en file |
 | T19d | Essai local du notebook sur un petit échantillon réel (`ONCO_DATASET=msd_brain ONCO_MAX_CASES=4`) | @ia | S | après c867 |
 | T19e | Place sur le Drive (23 Go libres) : MSD Liver (29 Go) et LIDC converti (~50 Go) n'y tiennent pas. Choisir : plus d'espace, version réduite de LIDC pour Colab (rééchantillonnée, recadrée), ou LIDC entraîné ailleurs ; MSD Liver se télécharge directement sur Colab | @toi | S | décidée le 22/12 : LIDC hors Colab pour l'instant (lieu d'entraînement choisi en phase 2), pas d'archive LIDC ; MSD Liver téléchargé directement sur Colab depuis le miroir AWS, sans passer par le Drive |
-| T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `ONCO_REV=phase-1-donnees` ou `main` après fusion) : montage du Drive, extraction de msd_brain, arrêt et reprise ; demande que la branche soit poussée | @toi | S | après T19 et c867 |
+| T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `REV = "phase-1-donnees"` ou `main` après fusion, `DATASET = "msd_brain"`) : montage du Drive, extraction de msd_brain, arrêt pendant l'entraînement et reprise, `experiments/<RUN>` dans `MyDrive/OncoImaging/runs/` | @toi | S | branche poussée le 22/12 ; après c867 (archive msd_brain sur le Drive) |
 | T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) par comparaison des volumes, puis split BraTS par patient aligné sur `data/splits/msd_brain.csv` et vérifié par `splits.check_disjoint` dans un test ; labels BraTS 1 nécrose, 2 œdème, 4 rehaussement | @attente(données BraTS, T14) | M | après T14 |
 | T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S | relecture par l'agent faite le 22/12 (7 corrections, [rapport](rapports/phase-1.md)) ; branche poussée, pull request [#1](https://github.com/lrivals/onco-imaging/pull/1) ; fusion par Léonard |
 
