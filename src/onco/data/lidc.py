@@ -16,9 +16,13 @@ import hashlib
 import sys
 import types
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import SimpleITK as sitk
+
+from onco.data import dicom
 
 MIN_READERS = 1        # un nodule annoté par au moins 1 radiologue (LIDC : 1 à 4 lecteurs)
 CONSENSUS = 0.5        # voxel du masque si au moins 50 % des lecteurs du nodule l'ont tracé
@@ -139,6 +143,41 @@ def place_nodules(shape_zrc: tuple[int, int, int], volume_z: Sequence[float],
             region = out[kk, si, sj]
             region[plane & (region == 0)] = n
     return out
+
+
+def convert_series(headers, out_dir: Path, cid: str, scan_z: Sequence[float] | None,
+                   nodules: Sequence[tuple[np.ndarray, tuple]]) -> dict:
+    """Une série CT → images/<cid>.nii.gz (HU, int16), labels/<cid>.nii.gz (0/1) et
+    instances/<cid>.nii.gz (0, 1..n par nodule), tous orientés RAS sur la même grille.
+
+    `scan_z` : positions z du scan pylidc (None : pas d'annotation, masques vides).
+    Renvoie une ligne de rapport (géométrie, problèmes, nodules placés)."""
+    geo = dicom.series_geometry(headers)
+    ct = dicom.load_series(headers)
+    shape_zrc = tuple(reversed(ct.GetSize()))
+    kept_z = [float(h.ImagePositionPatient[2]) for h in dicom.kept_slices(headers)]
+    if len(nodules) > 255:
+        raise ValueError("plus de 255 nodules")
+    status = "ok"
+    instances = np.zeros(shape_zrc, np.uint8)
+    if scan_z is not None and len(nodules):
+        try:
+            instances = place_nodules(shape_zrc, kept_z, scan_z, nodules)
+        except ValueError as e:
+            status = f"masque_non_place: {e}"
+    images = {"images": ct}
+    for name, arr in (("labels", (instances > 0).astype(np.uint8)), ("instances", instances)):
+        img = sitk.GetImageFromArray(arr)
+        img.CopyInformation(ct)
+        images[name] = img
+    for name, img in images.items():
+        dicom.write_nifti(dicom.to_ras(img), Path(out_dir) / name / f"{cid}.nii.gz")
+    row = {"case_id": cid, **geo.summary(), "mask_status": status,
+           "nodules": int(len(nodules)), "nodules_placed": int(len(np.unique(instances)) - 1),
+           "nodule_voxels": int((instances > 0).sum())}
+    if status != "ok":
+        row["issues"] = ";".join(filter(None, [row["issues"], "masque_non_place"]))
+    return row
 
 
 def consensus_nodules(scan, pl=None, clevel: float = CONSENSUS) -> list[tuple[np.ndarray, tuple]]:
