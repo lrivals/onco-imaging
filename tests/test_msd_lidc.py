@@ -42,6 +42,17 @@ def test_place_nodules_matches_z_positions():
     assert out[1, 4, 10] == 1 and out[2, 5, 12] == 1
 
 
+
+def test_place_nodules_volume_z_decreasing():
+    """Volume empilé dans l'ordre z décroissant (normale aux coupes vers les pieds) : chaque
+    coupe pylidc va sur la coupe de même z, quel que soit le sens."""
+    volume_z = [10, 7.5, 5, 2.5, 0]
+    scan_z = [0.0, 2.5, 5.0, 7.5, 10.0]
+    mask = np.zeros((1, 1, 2), bool)
+    mask[0, 0, :] = True
+    out = lidc.place_nodules((5, 4, 4), volume_z, scan_z, [(mask, (slice(0, 1), slice(0, 1), slice(0, 2)))])
+    assert out[4, 0, 0] == 1 and out[3, 0, 0] == 1 and out.sum() == 2
+
 def test_place_nodules_refuses_mismatched_slices():
     with pytest.raises(ValueError, match="sans coupe correspondante"):
         lidc.place_nodules((3, 4, 4), [0, 2.5, 5], [0, 1.25, 2.5], [])

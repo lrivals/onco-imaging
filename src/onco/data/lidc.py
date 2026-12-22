@@ -132,7 +132,8 @@ def place_nodules(shape_zrc: tuple[int, int, int], volume_z: Sequence[float],
     `pylidc.utils.consensus`, k étant le rang dans `scan_z`."""
     volume_z = np.asarray(volume_z, float)
     if tol is None:
-        tol = 0.25 * float(np.median(np.diff(volume_z))) if len(volume_z) > 1 else 0.1
+        # abs : le volume peut être empilé en z décroissant (normale aux coupes vers les pieds).
+        tol = 0.25 * abs(float(np.median(np.diff(volume_z)))) if len(volume_z) > 1 else 0.1
     kmap = z_index_map(scan_z, volume_z, tol)
     out = np.zeros(shape_zrc, dtype=np.uint8)
     for n, (mask, bbox) in enumerate(nodules, start=1):
