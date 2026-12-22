@@ -74,7 +74,7 @@ de fondation multimodaux en pathologie). Liste : `INDEX.md` de la base.
 ## À télécharger à la main
 
 paperdb ne télécharge que sur arXiv. Pour chacun : PDF + export `.ris` de l'éditeur, de même nom, dans
-`~/Documents/Perso/PaperDatabase/bases/oncologie/inbox/`, puis `paperdb --base oncologie ingest`.
+le dossier `inbox/` de la base paperdb `oncologie`, puis `paperdb --base oncologie ingest`.
 « libre » : accès ouvert selon OpenAlex ; « abonnement » : il faut un accès.
 
 | # | Titre | Année | DOI | Accès |

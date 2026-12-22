@@ -110,7 +110,7 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 
 Ces tâches tournent dans la copie de travail : **la branche `phase-1-donnees` doit rester active**
 jusqu'à leur fin. Toutes les étapes reprennent où elles s'étaient arrêtées : en cas d'échec,
-`pm job retry <id>`. Les statistiques régénérées (`docs/stats/`) seront à committer (T19c).
+relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à committer (T19c).
 
 ## Choix faits en route (à relire)
 

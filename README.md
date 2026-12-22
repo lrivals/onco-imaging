@@ -44,7 +44,7 @@ tools/get_datasets.sh download msd_brain       # téléchargement direct (long :
 Code : `src/onco/` (données : `data/`, entraînement : `training/`, Drive : `drive_data.py`), scripts dans
 `scripts/` et `tools/`, configurations dans `configs/`. Les splits par patient sont fixés dans
 `data/splits/` (seul sous-dossier de `data/` suivi par git).
-- Base d'articles paperdb : `oncologie` (`~/Documents/Perso/PaperDatabase/bases/oncologie`).
+- Base d'articles paperdb : `oncologie` (hors du dépôt).
 
 ## Règles
 

@@ -4,7 +4,7 @@ Plan de travail tiré de [cadrage.md](cadrage.md). Rien n'est commencé. `@toi` 
 `@ia` : un agent peut la faire et la vérifier seul ; `@attente(...)` : dépend d'un tiers. Taille : S (< 1 h),
 M (une demi-journée), L (plusieurs jours).
 
-Les tâches de chaque phase partent sur la fiche pm (`pm show ia-oncologie`) quand la phase précédente est close.
+Les tâches de chaque phase passent sur la fiche de suivi du projet quand la phase précédente est close.
 
 ## Phase 0 — Décisions de cadrage
 
@@ -34,7 +34,7 @@ Les tâches de chaque phase partent sur la fiche pm (`pm show ia-oncologie`) qua
 | T18 | Statistiques des jeux : volumes, espacements, classes, déséquilibre, taille des tumeurs | @ia | M | outil fait ; LIDC (annotations) fait ; images MSD et LIDC après les téléchargements |
 | T19a | Archives Drive des jeux (skill drive-data-archives, montage d'ECV) : une archive tar par jeu dans `MyDrive/OncoImaging/data/`, `tools/get_datasets.sh`, envoi par rclone (remote `gdrive`) | @ia | M | fait ; envoi de msd_brain en fin de chaîne c867 |
 | T19b | Gabarit de notebook Colab : clone du dépôt, archive lue depuis le Drive monté puis extraite sur le disque local, reprise d'entraînement (modèle, optimiseur, scheduler, epoch, config), sorties synchronisées vers `MyDrive/OncoImaging/runs/` | @ia | M | fait ; exécuté en local (jeu synthétique, arrêt puis reprise) |
-| T19c | Lire les résultats des chaînes c867, 2103, 14e8 (`pm job log`), committer `docs/stats/` régénéré, relever les problèmes de géométrie de `conversion.csv`, dater l'envoi Drive dans `data-drive.md` | @ia | S | après les tâches en file |
+| T19c | Lire les résultats des chaînes c867, 2103, 14e8 (journaux `data/logs/prepare_*.log`), committer `docs/stats/` régénéré, relever les problèmes de géométrie de `conversion.csv`, dater l'envoi Drive dans `data-drive.md` | @ia | S | après les tâches en file |
 | T19d | Essai local du notebook sur un petit échantillon réel (`ONCO_DATASET=msd_brain ONCO_MAX_CASES=4`) | @ia | S | après c867 |
 | T19e | Place sur le Drive (23 Go libres) : MSD Liver (29 Go) et LIDC converti (~50 Go) n'y tiennent pas. Choisir : plus d'espace, version réduite de LIDC pour Colab (rééchantillonnée, recadrée), ou LIDC entraîné ailleurs ; MSD Liver se télécharge directement sur Colab | @toi | S | décidée le 22/12 : LIDC hors Colab pour l'instant (lieu d'entraînement choisi en phase 2), pas d'archive LIDC ; MSD Liver téléchargé directement sur Colab depuis le miroir AWS, sans passer par le Drive |
 | T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `ONCO_REV=phase-1-donnees` ou `main` après fusion) : montage du Drive, extraction de msd_brain, arrêt et reprise ; demande que la branche soit poussée | @toi | S | après T19 et c867 |
