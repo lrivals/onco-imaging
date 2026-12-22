@@ -1,0 +1,94 @@
+"""Reprise d'entraînement (checkpoint) et notebook gabarit exécuté en local sur le jeu synthétique."""
+
+import os
+import shutil
+import sys
+
+import pytest
+import torch
+
+from onco.paths import ROOT, load_config
+from onco.training.checkpoint import config_differences, load_checkpoint, save_checkpoint
+from onco.training.loop import run
+
+
+def test_checkpoint_roundtrip_restores_everything(tmp_path):
+    model = torch.nn.Linear(3, 2)
+    opt = torch.optim.AdamW(model.parameters(), lr=0.1)
+    sched = torch.optim.lr_scheduler.StepLR(opt, step_size=1, gamma=0.5)
+    model(torch.ones(1, 3)).sum().backward()
+    opt.step()
+    sched.step()
+    save_checkpoint(tmp_path / "c.pt", model=model, optimizer=opt, scheduler=sched, epoch=3,
+                    config={"a": 1}, history=[{"epoch": 3}], best=0.5, mlflow_run_id="r1")
+    expected = torch.rand(1)  # tirage juste après la sauvegarde
+
+    model2 = torch.nn.Linear(3, 2)
+    opt2 = torch.optim.AdamW(model2.parameters(), lr=0.1)
+    sched2 = torch.optim.lr_scheduler.StepLR(opt2, step_size=1, gamma=0.5)
+    state = load_checkpoint(tmp_path / "c.pt", model=model2, optimizer=opt2, scheduler=sched2)
+    assert state["epoch"] == 3 and state["best"] == 0.5 and state["mlflow_run_id"] == "r1"
+    assert torch.equal(model.weight, model2.weight)
+    assert sched2.get_last_lr() == sched.get_last_lr()
+    assert opt2.state_dict()["state"][0]["step"] == opt.state_dict()["state"][0]["step"]
+    assert torch.equal(torch.rand(1), expected)  # générateur aléatoire restauré
+    assert not (tmp_path / "c.pt.tmp").exists()
+
+
+def test_config_differences_ignores_epochs():
+    a = {"run": "x", "train": {"epochs": 2, "lr": 1e-3}}
+    assert config_differences(a, {"run": "y", "train": {"epochs": 10, "lr": 1e-3}}) == []
+    assert config_differences(a, {"run": "x", "train": {"epochs": 2, "lr": 1e-2}}) == ["train.lr"]
+
+
+@pytest.fixture
+def synthetic_config(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MLFLOW_DISABLE_AGENT_HINT", "1")
+    config = load_config("train_template")
+    config["stop_after"] = 1
+    return config
+
+
+def test_run_stops_then_resumes(tmp_path, synthetic_config):
+    out = tmp_path / "exp"
+    s1 = run(synthetic_config, out_dir=out)
+    assert s1["epochs_done"] == 1 and (out / "checkpoints" / "last.pt").is_file()
+    s2 = run(synthetic_config, out_dir=out)
+    assert s2["epochs_done"] == 2 and [h["epoch"] for h in s2["history"]] == [1, 2]
+    assert s2["mlflow_run_id"] == s1["mlflow_run_id"]
+    assert (out / "mlflow.db").is_file() and (out / "summary.json").is_file()
+    changed = dict(synthetic_config, train=dict(synthetic_config["train"], lr=0.5))
+    with pytest.raises(ValueError, match="config différente"):
+        run(changed, out_dir=out)
+
+
+def test_notebook_is_up_to_date():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import build_notebooks
+    import nbformat
+
+    current = nbformat.read(build_notebooks.OUT, as_version=4)
+    assert [c.source for c in current.cells] == [c.source for c in build_notebooks.build().cells], \
+        "notebook à régénérer : .venv/bin/python tools/build_notebooks.py"
+
+
+def test_notebook_runs_locally_and_resumes(tmp_path, monkeypatch):
+    """Exécution locale du gabarit (jeu synthétique) : arrêt après 1 epoch, puis reprise."""
+    nbformat = pytest.importorskip("nbformat")
+    nbclient = pytest.importorskip("nbclient")
+    run_name = f"test-notebook-{os.getpid()}"
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("ONCO_RUN", run_name)
+    monkeypatch.setenv("ONCO_STOP_AFTER", "1")
+    monkeypatch.setenv("MLFLOW_DISABLE_AGENT_HINT", "1")
+    out = ROOT / "experiments" / run_name
+    try:
+        for expected in (1, 2):
+            nb = nbformat.read(ROOT / "notebooks" / "colab_template.ipynb", as_version=4)
+            nbclient.NotebookClient(nb, timeout=600, kernel_name="python3",
+                                    resources={"metadata": {"path": str(ROOT / "notebooks")}}).execute()
+            summary = (out / "summary.json").read_text()
+            assert f'"epochs_done": {expected}' in summary
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
