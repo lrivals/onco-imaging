@@ -18,7 +18,7 @@ Règles communes au projet :
 | MSD Task01 BrainTumour | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 7,6 Go | split fixé ; téléchargement en file de calcul |
 | MSD Task03 Liver | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 28,9 Go | split fixé ; téléchargement en file de calcul |
 | LIDC-IDRI | CC BY 3.0 | libre, sans compte (API TCIA) | 128 Go (CT seuls) | split fixé ; 2 séries sur 1 018 ; reste en file |
-| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | **à obtenir (T11)** |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | compte et jeton faits ; adhésion à l'équipe des participants à faire (T11) |
 | CAMELYON16 | CC0 1.0 | libre, sans compte (AWS) | ~900 Go | phase 4 (T45), rien de téléchargé |
 | CPTAC (ex. CPTAC-LUAD) | CC BY 4.0 (v13, images) | libre (TCIA) ; clinique sur PDC/GDC | LUAD : 45 Go radiologie, 431 Go lames | phase 4 (T40), rien de téléchargé |
 | Duke-Breast-Cancer-MRI | **CC BY-NC 4.0** | libre (TCIA) | 369 Go | priorité basse, rien de téléchargé |
@@ -70,7 +70,7 @@ Règles communes au projet :
 - pylidc 0.2.3 utilise des alias numpy retirés : `onco.data.lidc.load_pylidc` les lui fournit sans
   toucher au numpy global.
 
-## BraTS 2021 (accès à obtenir, T11)
+## BraTS 2021 (accès en cours, T11)
 
 Deux voies, mêmes images de segmentation :
 
@@ -105,8 +105,50 @@ Conditions publiées sur la page « Rules & Resources » du projet Synapse BraTS
 - données externes : permises pour une publication scientifique, à condition de le dire et de
   donner aussi les résultats obtenus avec BraTS 2021 seul.
 
-L'accord à accepter sur les dossiers de données (licence exacte, ex. CC BY-NC) ne se lit qu'une fois
-connecté : **à recopier ici au moment de l'acceptation (T11)**.
+### Accès aux données sur Synapse (lu le 22/12/2026 avec un compte)
+
+Le dossier de données (syn25829070) n'est lisible que par les membres de l'équipe **« BraTS 2021
+Participants Staging »** (équipe 3427584, adhésion libre). Pour la rejoindre, il faut accepter deux
+accords, sans certification Synapse ni profil validé. Aucun des deux ne nomme de licence (CC BY-NC
+ou autre) : les conditions sont celles de la page « Rules & Resources » ci-dessus, plus ces accords.
+
+Accord 9605389, texte affiché :
+
+> Please read the full [DREAM Challenge Rules](https://www.synapse.org/#!Synapse:syn10144147/wiki/448310).
+> These rules cover: who can participate; what you need to submit to be evaluated as a best
+> performer; how to participate as an individual and on teams; your right to participate
+> anonymously; that DREAM Challenges are IP-free and open source; how we will resolve disagreements
+> with participants. (To participate anonymously, you must update your Synapse username to a
+> pseudonym.) By clicking "Accept" you confirm that you have read and accept the DREAM Challenge
+> Rules.
+
+Accord 9605390, texte affiché :
+
+> **Access to the BraTS Challenge data requires agreement to the following terms:**
+>
+> - **Embargo:** Challenge participants agree not to report overall Challenge results or any
+>   analysis related to the overall results in this Challenge until the organizers and Challenge
+>   participants have jointly published an overview paper on the results from the
+>   RSNA-ASNR-MICCAI Brain Tumor Segmentation (BraTS) Challenge and the best performing strategies
+>   used in the Challenge. Challenge participants are encouraged to submit their results and
+>   description of their methods for publication in the official Challenge Springer LNCS
+>   proceedings. This submission is due prior to the conclusion of the Challenge.
+> - **Acknowledgement and Citation:** Challenge participants are permitted to use, publish and
+>   present the Challenge results, after the embargo period, provided they cite the associated
+>   references provided in the [Challenge Data full Conditions for Use](https://www.synapse.org/#!Synapse:syn25829067/wiki/610865).
+> - **Data Use:** Participants are NOT allowed to use additional public and/or private data (from
+>   their own institutions) as a supplement to the provided BraTS data, for the training of the
+>   algorithm chosen to be ranked. Similarly, using models that were pretrained on such datasets is
+>   NOT allowed.
+
+Effet pour ce projet : la clause « Data Use » vise l'algorithme soumis au classement du défi ; le
+projet ne soumet rien au classement. L'embargo porte sur les résultats d'ensemble du défi.
+
+Téléchargement, une fois membre de l'équipe : `tools/get_datasets.sh download brats2021`. Le script
+`scripts/download_brats.py` cherche `BraTS2021_Training_Data.tar` dans le dossier de données
+(`--list` affiche son contenu), le télécharge avec contrôle MD5, puis chaque cas est vérifié
+(4 modalités et la segmentation, 1 251 cas) avant le témoin `raw/brats2021/.complete`. Le jeton
+reste dans `~/.synapseConfig` (ou `SYNAPSE_AUTH_TOKEN`), jamais dans le dépôt.
 
 ## CAMELYON16 (phase 4)
 
@@ -137,7 +179,7 @@ connecté : **à recopier ici au moment de l'acceptation (T11)**.
 
 | Jeu | Ce qu'il faut | Qui |
 |---|---|---|
-| BraTS 2021 (Synapse, voie retenue) | compte Synapse, acceptation des conditions, jeton personnel dans `~/.synapseConfig` | Léonard (T11) |
+| BraTS 2021 (Synapse, voie retenue) | compte Synapse, jeton personnel dans `~/.synapseConfig` (faits le 22/12) ; adhésion à l'équipe « BraTS 2021 Participants Staging » avec ses deux accords | Léonard (T11) |
 | BraTS 2021 (TCIA, voie écartée) | client IBM Aspera, téléchargement depuis le navigateur | — |
 | CPTAC, données génomiques contrôlées | demande dbGaP | non requis |
 | MSD, LIDC-IDRI, CAMELYON16, CPTAC images, Duke | rien (accès libre) | — |
