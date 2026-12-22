@@ -22,8 +22,9 @@
 - Point du 22/12 à 13:30 : les trois chaînes sont toujours en file (départ le 23/12), rien n'est
   téléchargé ni envoyé sur le Drive ; `~/.synapseConfig` est toujours absent. T19c, T19d, T14 et T19g
   n'ont donc pas avancé.
-- BraTS : compte et jeton créés, téléchargement prêt ; reste l'adhésion à l'équipe des participants.
-- Attendent Léonard : l'adhésion à l'équipe BraTS sur Synapse (T11), la session Colab (T19f).
+- BraTS : les données 2021 sont archivées sur Synapse ; téléchargement prêt par BraTS 2023 GLI, qui
+  les reprend ; reste l'accord du dossier de données BraTS 2023.
+- Attendent Léonard : l'accord BraTS 2023 sur Synapse (T11), la session Colab (T19f).
 
 ## Jeux de données
 
@@ -137,17 +138,18 @@ relancer la tâche. Les statistiques régénérées (`docs/stats/`) seront à co
 
 ## BraTS 2021 (T11, T14, T19g)
 
-- Voie Synapse retenue le 22/12. Compte et jeton créés le 22/12 vers 13:45 ; connexion vérifiée.
-  Le dossier de données (syn25829070) répond pourtant « accès refusé » : il est réservé à l'équipe
-  « BraTS 2021 Participants Staging », que l'on rejoint en acceptant deux accords (règles DREAM,
-  conditions BraTS : embargo, citations, données externes pour l'algorithme classé). Leur texte est
-  recopié dans [docs/donnees.md](../donnees.md). Aucun ne nomme de licence.
-- `tools/get_datasets.sh download brats2021` est écrit : `scripts/download_brats.py` cherche
-  `BraTS2021_Training_Data.tar` dans le dossier de données, le télécharge avec contrôle MD5, puis
-  chaque cas est vérifié (4 modalités et la segmentation, 1 251 cas) avant le témoin. Testé sur des
-  faux tars (complet, cas manquant, modalité manquante) et, en réel, jusqu'au refus d'accès (code 1,
-  pas de témoin). Le nom du fichier n'a pas pu être vérifié : `--list` affichera le contenu du dossier
-  une fois l'accès obtenu. synapseclient 4.15.0 est figé ; il a fait passer `Deprecated` en 1.3.1
+- Voie Synapse retenue le 22/12. Compte, jeton et adhésion à l'équipe « BraTS 2021 Participants
+  Staging » faits le 22/12. Le dossier de données 2021 reste fermé : **la page BraTS 2021 est
+  archivée**, la cohorte est reprise dans BraTS 2023 GLI (syn51156910), sous un autre accord
+  (CC BY-NC 4.0, remerciement propre à BraTS 2023, nom d'utilisateur partagé avec les organisateurs).
+  Textes : [docs/brats2021-synapse.md](../brats2021-synapse.md). BraTS 2023 fournit aussi la table de
+  correspondance avec BraTS 2017, utile à T19g.
+- `tools/get_datasets.sh download brats2021` est écrit : `scripts/download_brats.py` télécharge
+  l'archive d'entraînement BraTS 2023 GLI et la table de correspondance (noms vérifiés dans le
+  dossier), avec contrôle MD5, puis chaque cas est vérifié (4 modalités et la segmentation, 1 251 cas)
+  avant le témoin. Testé sur de fausses archives (zip 2023 et tar 2021 ; complète, cas manquant,
+  modalité manquante). Le rangement interne du zip n'est pas encore vu : le contrôle tolère un dossier
+  parent. synapseclient 4.15.0 est figé ; il a fait passer `Deprecated` en 1.3.1
   (seul torchio s'en sert, il accepte ≥ 1.2) et setuptools en 80.10.2 (la dernière qui garde
   `pkg_resources`, dont pylidc a besoin). 50 tests passent.
 - T19g (correspondance MSD Brain ↔ BraTS 2021, puis split BraTS par patient aligné sur
@@ -176,10 +178,10 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
 
 ## Ce qui attend Léonard
 
-1. **T11 — équipe BraTS sur Synapse** : compte et jeton faits. Reste à rejoindre l'équipe
-   « BraTS 2021 Participants Staging » (bouton Join de l'équipe 3427584,
-   <https://www.synapse.org/#!Team:3427584>) en acceptant ses deux accords. Ensuite : téléchargement
-   de la segmentation (~13 Go), puis T19g.
+1. **T11 — accès BraTS sur Synapse** : compte, jeton et équipe
+   « BraTS 2021 Participants Staging » : fait. Reste l'accord du dossier de données BraTS 2023
+   (<https://www.synapse.org/Synapse:syn64952532>, CC BY-NC). Ensuite : téléchargement (~13 Go),
+   puis T19g.
 2. **T19f — session Colab** : ouvrir
    <https://colab.research.google.com/github/lrivals/onco-imaging/blob/main/notebooks/colab_template.ipynb>
    avec un GPU, garder `REV = "main"` et mettre `DATASET = "msd_brain"` dans la cellule de
