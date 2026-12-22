@@ -41,6 +41,10 @@ def dataset_files(config: dict) -> tuple[dict[str, list[dict]], dict]:
         info = {"modality": "synthetic", "in_channels": 1, "labels": {0: "fond", 1: "sphere"}}
     else:
         conf = load_config("data")["datasets"][name]
+        values = sorted(int(k) for k in conf["labels"])
+        if values != list(range(len(values))):  # one-hot sur len(labels) classes
+            raise ValueError(f"{name} : labels {values} non contigus ; les renuméroter 0..{len(values) - 1} "
+                             "avant l'entraînement (BraTS : 4 → 3)")
         root = data_dir() / conf["root"]
         split = load_split(SPLITS_DIR / f"{name}.csv")
         sub = ("imagesTr", "labelsTr") if conf["kind"] == "msd" else ("images", "labels")

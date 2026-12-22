@@ -107,3 +107,11 @@ def test_resume_with_more_epochs_follows_new_cosine(tmp_path, synthetic_config):
     lr0 = conf["train"]["lr"]
     expected = [lr0 * (1 + math.cos(math.pi * e / 3)) / 2 for e in (2, 3)]
     assert [h["lr"] for h in s["history"][1:]] == pytest.approx(expected, abs=1e-9)
+
+
+def test_non_contiguous_labels_refused():
+    """BraTS (0, 1, 2, 4) : refus explicite plutôt qu'une erreur de one-hot dans MONAI."""
+    from onco.training.loop import dataset_files
+
+    with pytest.raises(ValueError, match="non contigus"):
+        dataset_files({"dataset": "brats2021", "data": {}})
