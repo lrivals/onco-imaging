@@ -92,3 +92,18 @@ def test_notebook_runs_locally_and_resumes(tmp_path, monkeypatch):
             assert f'"epochs_done": {expected}' in summary
     finally:
         shutil.rmtree(out, ignore_errors=True)
+
+
+def test_resume_with_more_epochs_follows_new_cosine(tmp_path, synthetic_config):
+    """Allonger un run (EPOCHS plus grand à la reprise) : le cosinus suit le nouveau total,
+    au lieu de remonter après l'ancien terme."""
+    import math
+
+    out = tmp_path / "exp"
+    conf = dict(synthetic_config, stop_after=None, train=dict(synthetic_config["train"], epochs=1))
+    run(conf, out_dir=out)
+    longer = dict(conf, train=dict(conf["train"], epochs=3))
+    s = run(longer, out_dir=out)
+    lr0 = conf["train"]["lr"]
+    expected = [lr0 * (1 + math.cos(math.pi * e / 3)) / 2 for e in (2, 3)]
+    assert [h["lr"] for h in s["history"][1:]] == pytest.approx(expected, abs=1e-9)

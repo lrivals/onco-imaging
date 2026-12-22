@@ -112,6 +112,16 @@ def _flat(d: dict, prefix: str = "") -> dict:
     return out
 
 
+def _retarget_cosine(scheduler, t_max: int) -> None:
+    """Change le terme d'un CosineAnnealingLR repris d'un checkpoint (la config ignore
+    train.epochs) : le taux reprend la valeur exacte du cosinus sur `t_max` epochs."""
+    scheduler.T_max = t_max
+    e = scheduler.last_epoch
+    for group, base in zip(scheduler.optimizer.param_groups, scheduler.base_lrs):
+        group["lr"] = scheduler.eta_min + (base - scheduler.eta_min) * (1 + np.cos(np.pi * e / t_max)) / 2
+    scheduler._last_lr = [g["lr"] for g in scheduler.optimizer.param_groups]
+
+
 def run(config: dict, out_dir: Path | None = None, mlflow_uri: str | None = None) -> dict:
     """Entraîne (ou reprend) le run `config['run']` ; renvoie le résumé écrit dans summary.json."""
     import mlflow
@@ -153,6 +163,8 @@ def run(config: dict, out_dir: Path | None = None, mlflow_uri: str | None = None
         if diffs:
             raise ValueError(f"config différente du checkpoint ({diffs}) : choisir un autre nom de run")
         start, history, best, run_id = state["epoch"], state["history"], state["best"], state["mlflow_run_id"]
+        if scheduler.T_max != train_conf["epochs"]:  # run allongé ou raccourci : nouveau cosinus
+            _retarget_cosine(scheduler, train_conf["epochs"])
         print(f"reprise après l'epoch {start} ({ckpt_dir / LAST})", flush=True)
     (out / "config.yaml").write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False))
 
