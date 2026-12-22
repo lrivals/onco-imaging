@@ -1,0 +1,35 @@
+{
+  "dataset": "msd_brain",
+  "seed": 20261222,
+  "ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "source": "dataset.json lu en tête du tar MSD",
+  "unit": "patient",
+  "cases": 484,
+  "patients": 484,
+  "per_split": {
+    "train": {
+      "cases": 339,
+      "patients": 339
+    },
+    "val": {
+      "cases": 73,
+      "patients": 73
+    },
+    "test": {
+      "cases": 72,
+      "patients": 72
+    }
+  },
+  "patients_per_stratum": {
+    "all": {
+      "train": 339,
+      "val": 73,
+      "test": 72
+    }
+  },
+  "digest": "7e2ce3876ec87226"
+}
