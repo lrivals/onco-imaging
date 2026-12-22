@@ -71,3 +71,33 @@ def test_pylidc_loads_with_numpy_compat():
     nodules = lidc.consensus_nodules(scan, pl)
     assert len(nodules) == 1 and nodules[0][0].any()
     assert np.isclose(np.median(np.diff(scan.slice_zvals)), 2.5)
+
+
+def test_lidc_excluded_cases_dropped_from_training(tmp_path, monkeypatch):
+    """Un cas dont les masques n'ont pas été placés (labels vides) n'entre pas dans
+    l'entraînement : il passerait pour un scanner sans nodule."""
+    import pandas as pd
+
+    from onco.data.splits import build_split, save_split
+    from onco.training import loop
+
+    data, splits = tmp_path / "data", tmp_path / "splits"
+    monkeypatch.setenv("DATA_DIR", str(data))
+    monkeypatch.setattr(loop, "SPLITS_DIR", splits)
+    cases = [f"LIDC-IDRI-{i:04d}_abc" for i in range(1, 21)]
+    df = build_split(pd.DataFrame({"case_id": cases, "patient_id": [c[:14] for c in cases]}),
+                     {"train": 0.7, "val": 0.15, "test": 0.15}, seed=0)
+    save_split(df, splits / "lidc.csv")
+    proc = data / "processed" / "lidc"
+    for sub in ("images", "labels"):
+        (proc / sub).mkdir(parents=True)
+        for c in cases:
+            (proc / sub / f"{c}.nii.gz").write_bytes(b"")
+    bad = df.loc[df["split"] == "train", "case_id"].iloc[0]
+    pd.DataFrame([{"case_id": c, "mask_status": "masque_non_place: écart" if c == bad else "ok", "error": ""}
+                  for c in cases]).to_csv(proc / "conversion.csv", index=False)
+
+    assert lidc.excluded_cases(proc) == {bad: "masque_non_place: écart"}
+    files, _ = loop.dataset_files({"dataset": "lidc", "data": {}})
+    kept = [f["case_id"] for fs in files.values() for f in fs]
+    assert bad not in kept and len(kept) == len(cases) - 1

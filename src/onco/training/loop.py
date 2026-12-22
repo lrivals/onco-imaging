@@ -22,6 +22,7 @@ import pandas as pd
 import torch
 import yaml
 
+from onco.data import lidc
 from onco.data.splits import load_split
 from onco.paths import ROOT, SPLITS_DIR, data_dir, load_config
 from onco.training.checkpoint import BEST, LAST, config_differences, load_checkpoint, save_checkpoint
@@ -46,6 +47,12 @@ def dataset_files(config: dict) -> tuple[dict[str, list[dict]], dict]:
         img_dir, lab_dir = root / sub[0], root / sub[1]
         info = {"modality": conf["modality"], "in_channels": 4 if name == "msd_brain" else 1,
                 "labels": conf["labels"]}
+        if conf["kind"] == "lidc":  # masques non placés : labels vides, à ne pas prendre pour des négatifs
+            excluded = lidc.excluded_cases(root)
+            if excluded:
+                print(f"{name}: {len(excluded)} cas écartés (conversion.csv), ex. "
+                      f"{next(iter(excluded.items()))}", flush=True)
+                split = split[~split["case_id"].isin(excluded)]
     files = {}
     for s in ("train", "val", "test"):
         cases = split.loc[split["split"] == s, "case_id"].tolist()

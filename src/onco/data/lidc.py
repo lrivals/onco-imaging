@@ -181,6 +181,23 @@ def convert_series(headers, out_dir: Path, cid: str, scan_z: Sequence[float] | N
     return row
 
 
+
+def excluded_cases(processed_dir: Path) -> dict[str, str]:
+    """Cas convertis à écarter, d'après `conversion.csv` : masques non placés (labels vides
+    alors que le scanner a des nodules) ou conversion en erreur. {case_id: raison}."""
+    report = Path(processed_dir) / "conversion.csv"
+    if not report.is_file():
+        return {}
+    df = pd.read_csv(report, dtype=str, keep_default_na=False)
+    out = {}
+    for row in df.to_dict("records"):
+        status, error = row.get("mask_status", ""), row.get("error", "")
+        if error:
+            out[row["case_id"]] = error
+        elif status not in ("", "ok"):
+            out[row["case_id"]] = status
+    return out
+
 def consensus_nodules(scan, pl=None, clevel: float = CONSENSUS) -> list[tuple[np.ndarray, tuple]]:
     """Masques de consensus (≥ `clevel` des lecteurs) des nodules d'un scan pylidc."""
     pl = pl or load_pylidc()

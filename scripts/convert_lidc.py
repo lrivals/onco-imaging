@@ -109,7 +109,9 @@ def main(argv=None) -> int:
 
     errors = int((report.get("error", pd.Series(dtype=str)).fillna("") != "").sum()) if len(report) else 0
     converted = sum(all(p.is_file() for p in outputs(out, lidc.case_id(d.parent.name, d.name))) for d in dirs)
-    print(f"{converted}/{len(dirs)} cas convertis, {errors} en erreur", flush=True)
+    excluded = lidc.excluded_cases(out)
+    print(f"{converted}/{len(dirs)} cas convertis, {errors} en erreur, {len(excluded)} écartés de "
+          "l'entraînement (masque non placé ou erreur, conversion.csv)", flush=True)
     if converted == len(dirs):
         (out / ".complete").write_text(f"{converted} cas\n")
     return 0 if not errors else 1

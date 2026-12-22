@@ -130,7 +130,13 @@ def lidc_report(conf: dict, workers: int) -> tuple[pd.DataFrame, list[str]]:
              f"fusionnés par le regroupement de pylidc) : {int((nodules['n_readers'] > 4).sum())}.", ""]
     df = scans
     proc = data_dir() / conf["root"]
-    done = [cid for cid in scans["case_id"] if (proc / "labels" / f"{cid}.nii.gz").is_file()]
+    excluded = lidc.excluded_cases(proc)
+    done = [cid for cid in scans["case_id"]
+            if (proc / "labels" / f"{cid}.nii.gz").is_file() and cid not in excluded]
+    if excluded:
+        reasons = pd.Series([r.split(":")[0] for r in excluded.values()]).value_counts()
+        lines += [f"Cas convertis écartés des statistiques d'image ({len(excluded)}, détail dans "
+                  f"`conversion.csv`) : " + ", ".join(f"{k} : {v}" for k, v in reasons.items()) + ".", ""]
     if done:
         cases = pd.DataFrame({"case_id": done,
                               "image": [str(proc / "images" / f"{c}.nii.gz") for c in done],
