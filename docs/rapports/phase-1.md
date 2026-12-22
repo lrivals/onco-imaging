@@ -1,7 +1,7 @@
 # Phase 1 — Données : compte rendu
 
-22/12/2026, branche `phase-1-donnees`, poussée sur GitHub avec une pull request vers `main` (non
-fusionnée : la fusion revient à Léonard). Tâches T10 à T19e ; relecture de la branche faite (voir
+22/12/2026, branche `phase-1-donnees`, poussée sur GitHub avec une pull request vers `main`
+([#1](https://github.com/lrivals/onco-imaging/pull/1), non fusionnée : la fusion revient à Léonard). Tâches T10 à T19e ; relecture de la branche faite (voir
 « Relecture »). Tout ce qui est écrit « vérifié » a été lancé et observé ; le reste est dit en attente.
 
 ## En bref
@@ -174,5 +174,5 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
    l'entraînement reprend après la dernière epoch et que `experiments/<RUN>` apparaît dans
    `MyDrive/OncoImaging/runs/`. Demande que l'archive msd_brain soit sur le Drive (fin de la chaîne
    c867, 23/12).
-3. **T19 — fusion** de la pull request vers `main`, après relecture.
+3. **T19 — fusion** de la pull request [#1](https://github.com/lrivals/onco-imaging/pull/1) vers `main`, après relecture.
 4. Choisir une licence pour le dépôt public (aucune aujourd'hui).

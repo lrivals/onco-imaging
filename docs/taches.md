@@ -39,7 +39,7 @@ Les tâches de chaque phase passent sur la fiche de suivi du projet quand la pha
 | T19e | Place sur le Drive (23 Go libres) : MSD Liver (29 Go) et LIDC converti (~50 Go) n'y tiennent pas. Choisir : plus d'espace, version réduite de LIDC pour Colab (rééchantillonnée, recadrée), ou LIDC entraîné ailleurs ; MSD Liver se télécharge directement sur Colab | @toi | S | décidée le 22/12 : LIDC hors Colab pour l'instant (lieu d'entraînement choisi en phase 2), pas d'archive LIDC ; MSD Liver téléchargé directement sur Colab depuis le miroir AWS, sans passer par le Drive |
 | T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `ONCO_REV=phase-1-donnees` ou `main` après fusion) : montage du Drive, extraction de msd_brain, arrêt et reprise ; demande que la branche soit poussée | @toi | S | après T19 et c867 |
 | T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) par comparaison des volumes, puis split BraTS par patient aligné sur `data/splits/msd_brain.csv` et vérifié par `splits.check_disjoint` dans un test ; labels BraTS 1 nécrose, 2 œdème, 4 rehaussement | @attente(données BraTS, T14) | M | après T14 |
-| T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S | relecture par l'agent faite le 22/12 (7 corrections, [rapport](rapports/phase-1.md)) ; branche poussée, pull request ouverte ; fusion par Léonard |
+| T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S | relecture par l'agent faite le 22/12 (7 corrections, [rapport](rapports/phase-1.md)) ; branche poussée, pull request [#1](https://github.com/lrivals/onco-imaging/pull/1) ; fusion par Léonard |
 
 Livrable : pipeline de données reproductible.
 
