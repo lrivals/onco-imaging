@@ -122,6 +122,12 @@ Machine personnelle + Google Colab. Ordres de grandeur en 3D : 8-12 Go de VRAM p
 16-24 Go pour être à l'aise. Précision mixte, accumulation de gradient, patchs, gradient checkpointing,
 CacheDataset/PersistentDataset, inférence par fenêtre glissante. Pas de Swin UNETR lourd avant d'avoir la baseline.
 
+Entraînements longs sur Colab, avec le même montage qu'ECV (skill `drive-data-archives`) : chaque jeu de données est
+archivé en un seul tar sur le Drive (`MyDrive/OncoImaging/data/`), envoyé et récupéré par rclone sur le PC, lu en une
+fois depuis le Drive monté sur Colab puis extrait sur le disque local ; les sorties suivent le chemin du dépôt sous
+`MyDrive/OncoImaging/runs/` et reviennent sur le PC. Le dossier Drive reste privé : les licences de BraTS et de TCIA
+interdisent de redistribuer les données.
+
 ## Décisions à prendre
 
 1. **Architecture générale** : modèles indépendants par cancer, encodeur partagé avec têtes spécialisées (recommandé),

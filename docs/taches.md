@@ -29,7 +29,9 @@ Les tâches de chaque phase partent sur la fiche pm (`pm show ia-oncologie`) qua
 | T16 | Scripts de conversion DICOM → NIfTI, contrôle d'orientation et d'espacement | @ia | M |
 | T17 | Splits 70/15/15 par patient, fixés dans `data/splits/`, avec un test qui refuse un patient présent dans deux splits | @ia | S |
 | T18 | Statistiques des jeux : volumes, espacements, classes, déséquilibre, taille des tumeurs | @ia | M |
-| T19 | Relire le pipeline de données et les splits | @toi | S |
+| T19a | Archives Drive des jeux (skill drive-data-archives, montage d'ECV) : une archive tar par jeu dans `MyDrive/OncoImaging/data/`, `tools/get_datasets.sh`, envoi par rclone (remote `gdrive`) | @ia | M |
+| T19b | Gabarit de notebook Colab : clone du dépôt, archive lue depuis le Drive monté puis extraite sur le disque local, reprise d'entraînement (modèle, optimiseur, scheduler, epoch, config), sorties synchronisées vers `MyDrive/OncoImaging/runs/` | @ia | M |
+| T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S |
 
 Livrable : pipeline de données reproductible.
 
