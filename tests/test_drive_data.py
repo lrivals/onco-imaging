@@ -128,43 +128,54 @@ def test_download_unreachable_writes_no_marker(tmp_path):
     assert r.returncode != 0 and not (data / ROOTDIR / ".complete").exists()
 
 
-# BraTS 2021 : faux tar rangé comme celui de Synapse (un dossier par cas, fichiers vides).
-BRATS_MODS = ("flair", "t1", "t1ce", "t2", "seg")
+# BraTS : fausses archives rangées comme celles de Synapse (un dossier par cas, fichiers vides).
+# 2023 GLI (zip, voie actuelle) : BraTS-GLI-00000-000-t1n.nii.gz ; 2021 (tar) : BraTS2021_00000_t1.nii.gz.
+BRATS_LAYOUT = {
+    "zip": (lambda i: f"BraTS-GLI-{i:05d}-000", "-", ("t1n", "t1c", "t2w", "t2f", "seg")),
+    "tar": (lambda i: f"BraTS2021_{i:05d}", "_", ("flair", "t1", "t1ce", "t2", "seg")),
+}
 
 
-def _fake_brats_tar(path: Path, n_cases=1251, drop=None):
-    """`drop` : (cas, modalité) absent du tar."""
+def _fake_brats(path: Path, kind="zip", n_cases=1251, drop=None):
+    """`drop` : (cas, modalité) absent de l'archive."""
     import io
     import tarfile
+    import zipfile
 
-    with tarfile.open(path, "w") as tf:
-        for i in range(n_cases):
-            case = f"BraTS2021_{i:05d}"
-            for m in BRATS_MODS:
-                if drop == (i, m):
-                    continue
-                tf.addfile(tarfile.TarInfo(f"{case}/{case}_{m}.nii.gz"), io.BytesIO(b""))
+    case_name, sep, mods = BRATS_LAYOUT[kind]
+    names = [f"{case_name(i)}/{case_name(i)}{sep}{m}.nii.gz"
+             for i in range(n_cases) for m in mods if drop != (i, m)]
+    if kind == "zip":
+        with zipfile.ZipFile(path, "w") as zf:
+            for n in names:
+                zf.writestr(f"ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData/{n}", b"")
+    else:
+        with tarfile.open(path, "w") as tf:
+            for n in names:
+                tf.addfile(tarfile.TarInfo(n), io.BytesIO(b""))
     return path
 
 
-def _brats(tmp_path, tar):
+def _brats(tmp_path, archive):
     data = tmp_path / "data"
-    env = dict(os.environ, DATA_DIR=str(data), BRATS_TAR=str(tar))
+    env = dict(os.environ, DATA_DIR=str(data), BRATS_ARCHIVE=str(archive))
     r = subprocess.run(["bash", str(SCRIPT), "download", "brats2021"], env=env, capture_output=True, text=True)
     return r, data / "raw/brats2021/.complete"
 
 
-def test_download_brats_checks_every_case(tmp_path):
-    r, marker = _brats(tmp_path, _fake_brats_tar(tmp_path / "b.tar"))
+@pytest.mark.parametrize("kind", ["zip", "tar"])
+def test_download_brats_checks_every_case(tmp_path, kind):
+    r, marker = _brats(tmp_path, _fake_brats(tmp_path / f"b.{kind}", kind))
     assert r.returncode == 0 and marker.exists(), r.stdout + r.stderr
     assert "1251 cas" in r.stdout
-    r, _ = _brats(tmp_path, tmp_path / "absent.tar")  # témoin présent : rien n'est relu
+    r, _ = _brats(tmp_path, tmp_path / "absent.zip")  # témoin présent : rien n'est relu
     assert r.returncode == 0 and "déjà prêt" in r.stdout
 
 
-@pytest.mark.parametrize("n_cases, drop", [(1250, None), (1251, (7, "t1ce"))])
-def test_download_brats_incomplete_writes_no_marker(tmp_path, n_cases, drop):
-    r, marker = _brats(tmp_path, _fake_brats_tar(tmp_path / "b.tar", n_cases, drop))
+@pytest.mark.parametrize("kind, n_cases, drop", [("zip", 1250, None), ("zip", 1251, (7, "t1c")),
+                                                 ("tar", 1251, (7, "t1ce"))])
+def test_download_brats_incomplete_writes_no_marker(tmp_path, kind, n_cases, drop):
+    r, marker = _brats(tmp_path, _fake_brats(tmp_path / f"b.{kind}", kind, n_cases, drop))
     assert r.returncode != 0 and not marker.exists(), r.stdout + r.stderr
 
 

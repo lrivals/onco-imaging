@@ -37,9 +37,12 @@ declare -A DIR=(
 declare -A MSD_TASK=([msd_brain]=Task01_BrainTumour [msd_liver]=Task03_Liver)
 declare -A MSD_MD5=([msd_brain]=240a19d752f0d9e9101544901065d872 [msd_liver]=a90ec6c4aa7f6a3d087205e23d4e6397)
 MSD_URL="${MSD_URL:-https://msd-for-monai.s3-us-west-2.amazonaws.com}"
-# BraTS 2021, segmentation (tâche 1), par Synapse : 1 251 cas d'entraînement. BRATS_TAR désigne
-# un tar déjà obtenu (tests, copie locale) : Synapse n'est alors pas appelé.
-BRATS_FILE="${BRATS_FILE:-BraTS2021_Training_Data.tar}"
+# BraTS 2021 (segmentation) : la page du défi 2021 est archivée, la cohorte (1 251 cas) se
+# télécharge dans BraTS 2023 GLI sur Synapse, avec la table de correspondance vers BraTS 2017.
+# BRATS_ARCHIVE désigne une archive déjà obtenue (zip 2023 ou tar 2021 ; tests, copie locale) :
+# Synapse n'est alors pas appelé.
+BRATS_FILE="${BRATS_FILE:-ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData.zip}"
+BRATS_MAPPING="BraTS2023_2017_GLI_Mapping.xlsx"
 
 known() {
   [[ -n "${MARKER[$1]:-}" ]] || { echo "jeu inconnu : $1 (connus : ${!MARKER[*]})" >&2; exit 1; }
@@ -84,25 +87,34 @@ EOF
   touch "$DATA_DIR/${MARKER[$ds]}"
 }
 
-# BraTS 2021 : tar récupéré par scripts/download_brats.py (jeton dans ~/.synapseConfig, jamais
-# dans le dépôt), extrait, puis chaque cas contrôlé (4 modalités et la segmentation) avant le
-# témoin. Mêmes `|| return 1` que download_msd.
+# BraTS 2021 : archive récupérée par scripts/download_brats.py (jeton dans ~/.synapseConfig,
+# jamais dans le dépôt), extraite, puis chaque cas contrôlé (4 modalités et la segmentation, noms
+# 2023 ou 2021) avant le témoin. Mêmes `|| return 1` que download_msd.
 download_brats() {
-  local tarball=${BRATS_TAR:-$DATA_DIR/downloads/$BRATS_FILE} dest="$DATA_DIR/${DIR[brats2021]}"
-  if [[ -z "${BRATS_TAR:-}" ]]; then
+  local archive=${BRATS_ARCHIVE:-$DATA_DIR/downloads/$BRATS_FILE} dest="$DATA_DIR/${DIR[brats2021]}"
+  if [[ -z "${BRATS_ARCHIVE:-}" ]]; then
     mkdir -p "$DATA_DIR/downloads" || return 1
-    "$PYTHON" "$ROOT/scripts/download_brats.py" --out "$DATA_DIR/downloads" --name "$BRATS_FILE" || return 1
+    "$PYTHON" "$ROOT/scripts/download_brats.py" --out "$DATA_DIR/downloads" \
+      --name "$BRATS_FILE" "$BRATS_MAPPING" || return 1
   fi
-  [[ -f "$tarball" ]] || { echo "brats2021: pas de $tarball" >&2; return 1; }
+  [[ -f "$archive" ]] || { echo "brats2021: pas de $archive" >&2; return 1; }
   mkdir -p "$dest" || return 1
-  tar -xf "$tarball" -C "$dest" --exclude='._*' || return 1
+  case "$archive" in
+    *.zip) "$PYTHON" -m zipfile -e "$archive" "$dest" || return 1 ;;
+    *) tar -xf "$archive" -C "$dest" --exclude='._*' || return 1 ;;
+  esac
+  if [[ -f "$DATA_DIR/downloads/$BRATS_MAPPING" ]]; then
+    cp "$DATA_DIR/downloads/$BRATS_MAPPING" "$dest/" || return 1
+  fi
   "$PYTHON" - "$dest" <<'EOF' || return 1
 import sys
 from pathlib import Path
 root, expected = Path(sys.argv[1]), 1251
-mods = ("flair", "t1", "t1ce", "t2", "seg")
-cases = {p.name[: -len("_seg.nii.gz")]: p.parent for p in root.rglob("*_seg.nii.gz")}
-incomplete = sorted(c for c, d in cases.items() if not all((d / f"{c}_{m}.nii.gz").is_file() for m in mods))
+# 2023 : BraTS-GLI-00000-000-{t1n,t1c,t2w,t2f,seg} ; 2021 : BraTS2021_00000_{flair,t1,t1ce,t2,seg}
+mods = {"-": ("t1n", "t1c", "t2w", "t2f", "seg"), "_": ("flair", "t1", "t1ce", "t2", "seg")}
+cases = {p.name[: -len("seg.nii.gz")]: p.parent for p in root.rglob("*seg.nii.gz") if not p.name.startswith("._")}
+incomplete = sorted(c for c, d in cases.items()
+                    if not all((d / f"{c}{m}.nii.gz").is_file() for m in mods.get(c[-1:], ("?",))))
 assert not incomplete, f"{len(incomplete)} cas incomplets, ex. {incomplete[:3]}"
 assert len(cases) == expected, f"{len(cases)} cas avec segmentation, {expected} attendus"
 print(f"brats2021: {len(cases)} cas, 4 modalités et la segmentation")

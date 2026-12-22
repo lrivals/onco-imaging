@@ -1,14 +1,18 @@
-"""Téléchargement des données d'entraînement de BraTS 2021 (segmentation, tâche 1) depuis Synapse.
+"""Téléchargement des données d'entraînement de BraTS 2021 depuis Synapse, par BraTS 2023 GLI.
 
-Accès (docs/donnees.md) : compte Synapse membre de l'équipe des participants du défi BraTS 2021
-(deux accords à accepter), jeton personnel dans ~/.synapseConfig ou dans SYNAPSE_AUTH_TOKEN. Le
-jeton n'est ni affiché ni écrit ailleurs.
+La page du défi 2021 est archivée et ses données ne se téléchargent plus : la cohorte (1 251 cas
+d'entraînement) est reprise dans BraTS 2023 – Adult Glioma (GLI), avec une table de correspondance
+vers les sujets de BraTS 2017 (docs/brats2021-synapse.md).
 
-Le fichier est cherché par son nom dans le dossier de données du défi, téléchargé dans un dossier
+Accès (docs/donnees.md) : accord du dossier de données BraTS 2023 accepté sur Synapse (CC BY-NC),
+jeton personnel dans ~/.synapseConfig ou dans SYNAPSE_AUTH_TOKEN. Le jeton n'est ni affiché ni écrit
+ailleurs.
+
+Chaque fichier est cherché par son nom dans le dossier de données, téléchargé dans un dossier
 temporaire (MD5 vérifié par synapseclient), puis renommé : un fichier présent est complet. Relancé,
 le script ne retélécharge pas un fichier dont le MD5 correspond.
 
-    python scripts/download_brats.py --out data/downloads [--name BraTS2021_Training_Data.tar]
+    python scripts/download_brats.py --out data/downloads [--name FICHIER ...]
     python scripts/download_brats.py --list          # contenu du dossier de données
 """
 
@@ -20,11 +24,11 @@ import shutil
 import sys
 from pathlib import Path
 
-DATA_FOLDER = "syn25829070"  # dossier de données du projet syn25829067 (BraTS 2021 Challenge)
-DEFAULT_NAME = "BraTS2021_Training_Data.tar"
+DATA_FOLDER = "syn64952532"  # dossier « Data » du projet syn51156910 (BraTS 2023)
+DEFAULT_NAMES = ["ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData.zip", "BraTS2023_2017_GLI_Mapping.xlsx"]
 NO_ACCESS = (
-    "accès refusé au dossier de données BraTS 2021 ({sid}) : rejoindre l'équipe « BraTS 2021 "
-    "Participants » sur Synapse en acceptant ses deux accords (docs/donnees.md)"
+    "accès refusé aux données BraTS 2023 ({sid}) : accepter sur Synapse l'accord du dossier de "
+    "données (docs/donnees.md)"
 )
 
 
@@ -76,8 +80,17 @@ def listing(syn) -> list[tuple[str, str, bool]]:
 
 
 def download(syn, entries, name: str, out: Path) -> Path:
+    from synapseclient.core.exceptions import SynapseHTTPError
+
     sid = find_file(entries, name)
-    entity = syn.get(sid, downloadFile=False)
+    if not syn.restGET(f"/entity/{sid}/permissions").get("canDownload"):  # liste visible, pas le fichier
+        raise SystemExit(NO_ACCESS.format(sid=DATA_FOLDER))
+    try:
+        entity = syn.get(sid, downloadFile=False)
+    except SynapseHTTPError as e:
+        if e.response is not None and e.response.status_code == 403:
+            raise SystemExit(NO_ACCESS.format(sid=DATA_FOLDER)) from None
+        raise
     expected = entity._file_handle.get("contentMd5")
     target = out / name
     if target.is_file() and expected and md5sum(target) == expected:
@@ -99,7 +112,7 @@ def download(syn, entries, name: str, out: Path) -> Path:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=Path("data/downloads"))
-    ap.add_argument("--name", default=DEFAULT_NAME)
+    ap.add_argument("--name", nargs="+", default=DEFAULT_NAMES)
     ap.add_argument("--list", action="store_true", help="afficher le contenu du dossier de données")
     args = ap.parse_args(argv)
 
@@ -111,7 +124,8 @@ def main(argv=None) -> int:
         return 0
     args.out.mkdir(parents=True, exist_ok=True)
     try:
-        download(syn, entries, args.name, args.out)
+        for name in args.name:
+            download(syn, entries, name, args.out)
     except LookupError as e:
         print(e, file=sys.stderr)
         return 1
