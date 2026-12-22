@@ -24,10 +24,10 @@ Les tâches de chaque phase passent sur la fiche de suivi du projet quand la pha
 | Id | Tâche | Qui | Taille | État |
 |---|---|---|---|---|
 | T10 | Lire licences et conditions d'accès de BraTS, MSD, LIDC-IDRI, CAMELYON16, CPTAC ; noter dans `docs/donnees.md` ce qui demande une inscription ou un accord | @ia | M | fait |
-| T11 | Obtenir l'accès à BraTS 2021 : compte Synapse + acceptation des conditions + jeton dans `~/.synapseConfig` (recommandé, ~13 Go), ou client IBM Aspera pour la copie TCIA (142 Go) ; voir [donnees.md](donnees.md) | @toi | S | voie Synapse choisie le 22/12 ; attend le compte, l'accord BraTS 2021 et le jeton |
+| T11 | Obtenir l'accès à BraTS 2021 : compte Synapse + acceptation des conditions + jeton dans `~/.synapseConfig` (recommandé, ~13 Go), ou client IBM Aspera pour la copie TCIA (142 Go) ; voir [donnees.md](donnees.md) | @toi | S | compte et jeton faits le 22/12 (connexion vérifiée) ; reste à rejoindre l'équipe « BraTS 2021 Participants Staging » en acceptant ses deux accords ([donnees.md](donnees.md)) : sans elle, le dossier de données répond « accès refusé » |
 | T12 | Créer l'environnement Python (PyTorch, MONAI, TorchIO, SimpleITK, NiBabel) et figer les versions | @ia | S | fait (torch 2.15.0 : MONAI 1.6.2 casse avec 2.16) |
 | T13 | Télécharger MSD Liver et MSD Brain (accès libre) dans `data/raw/` | @ia | M | en file de calcul (c867, 2103), départ prévu le 23/12 vers 05:12 et 09:54 |
-| T14 | Télécharger BraTS une fois l'accès obtenu | @attente(inscription BraTS) | M | voie Synapse ; après T11 (jeton), segmentation seule, 1 251 cas, ~13 Go |
+| T14 | Télécharger BraTS une fois l'accès obtenu | @attente(inscription BraTS) | M | `tools/get_datasets.sh download brats2021` écrit et testé (faux tar), synapseclient 4.15.0 figé ; à lancer après l'adhésion (T11) |
 | T15 | Télécharger LIDC-IDRI (TCIA) | @ia | M | script fait, 2 séries sur 1 018 ; le reste en file (14e8, départ prévu le 23/12 vers 05:12, ~20 h) |
 | T16 | Scripts de conversion DICOM → NIfTI, contrôle d'orientation et d'espacement | @ia | M | fait ; vérifié sur 2 scanners réels ; cas aux masques non placés écartés de l'entraînement (`lidc.excluded_cases`) |
 | T17 | Splits 70/15/15 par patient, fixés dans `data/splits/`, avec un test qui refuse un patient présent dans deux splits | @ia | S | fait (MSD Brain, MSD Liver, LIDC) |
