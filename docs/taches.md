@@ -87,7 +87,8 @@ Livrable : premier prototype de stadification.
 
 | Id | Tâche | Qui | Taille |
 |---|---|---|---|
-| T60 | Rédiger les fiches des 7 articles déjà ingérés | @ia | M |
-| T61 | Ajouter les articles hors arXiv de [bibliographie.md](bibliographie.md) (PDF à déposer dans `inbox/` avec leur .ris) | @ia | M |
-| T62 | Ajouter les articles de référence des jeux de données (BraTS, MSD, LIDC-IDRI, CAMELYON16) | @ia | S |
+| T60 | Rédiger les fiches des 39 articles déjà ingérés | @ia | M |
+| T61 | Télécharger les 29 articles hors arXiv listés dans [bibliographie.md](bibliographie.md#à-télécharger-à-la-main) et les déposer dans `inbox/` avec leur .ris | @toi | M |
+| T61b | Ingérer les PDF déposés et leur donner leurs axes | @ia | S |
+| T62 | Articles de référence des jeux : MSD et BraTS 2021 ingérés ; BRATS 2015, LIDC-IDRI, CAMELYON16 et Duke dans T61 | fait | S |
 | T63 | Relever dans `benchmarks.csv` les Dice publiés sur BraTS et MSD, pour situer nos baselines | @ia | M |
