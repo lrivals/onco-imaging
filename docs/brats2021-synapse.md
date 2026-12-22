@@ -17,8 +17,9 @@ conditions et effet pour le projet : [donnees.md](donnees.md#brats-2021-accès-e
 
 ## Accord du dossier de données BraTS 2023 (accord Synapse 9606684)
 
-Porte sur le dossier « Data » (syn64952532) du projet BraTS 2023, accès en téléchargement. Texte
-affiché :
+Porte sur le dossier « Data » (syn64952532) du projet BraTS 2023, accès en téléchargement.
+**Accepté par Léonard le 22/12/2026** (Synapse affiche « You have accepted the terms of use » ;
+statut vérifié par l'API, téléchargement autorisé). Texte affiché :
 
 > To use the BraTS 2023 Data (“Data”) you must agree to the following Terms and Conditions.
 >
@@ -43,6 +44,28 @@ affiché :
 Fichiers utiles du dossier BraTS-GLI (syn51514105) : `ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData.zip`
 (syn51514132, les 1 251 cas d'entraînement de BraTS 2021) et `BraTS2023_2017_GLI_Mapping.xlsx`
 (syn51615438, correspondance avec les sujets de BraTS 2017, donc avec MSD Brain : T19g).
+
+### Citations exigées pour BraTS-GLI
+
+D'après la page « Data Access/Downloads » (<https://www.synapse.org/Synapse:syn51156910/wiki/627000>,
+lue le 22/12/2026). Toujours citer l'article de référence du défi, plus, pour BraTS-GLI :
+
+1. U. Baid et al., « The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and
+   Radiogenomic Classification », arXiv:2107.02314, 2021.
+2. B. H. Menze et al., « The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS) », IEEE
+   Transactions on Medical Imaging 34(10), 1993-2024 (2015), DOI 10.1109/TMI.2014.2377694.
+3. S. Bakas et al., « Advancing The Cancer Genome Atlas glioma MRI collections with expert
+   segmentation labels and radiomic features », Nature Scientific Data 4:170117 (2017),
+   DOI 10.1038/sdata.2017.117.
+4. Si la revue accepte les citations de données : S. Bakas et al., « Segmentation Labels and
+   Radiomic Features for the Pre-operative Scans of the TCGA-GBM collection », TCIA, 2017,
+   DOI 10.7937/K9/TCIA.2017.KLXWJJ1Q ; et « … of the TCGA-LGG collection », TCIA, 2017,
+   DOI 10.7937/K9/TCIA.2017.GJQ7R0EF.
+5. Pour tout jeu ou client MedPerf : A. Karargyris et al., « Federated benchmarking of medical
+   artificial intelligence with MedPerf », Nature Machine Intelligence 5:799–810 (2023),
+   DOI 10.1038/s42256-023-00652-2.
+
+La page précise aussi que publier des résultats sur MLPerf.org compte comme un usage non commercial.
 
 ## Règlement des défis DREAM (résumé officiel)
 
