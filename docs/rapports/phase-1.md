@@ -22,9 +22,9 @@
 - Point du 22/12 à 13:30 : les trois chaînes sont toujours en file (départ le 23/12), rien n'est
   téléchargé ni envoyé sur le Drive ; `~/.synapseConfig` est toujours absent. T19c, T19d, T14 et T19g
   n'ont donc pas avancé.
-- BraTS : les données 2021 sont archivées sur Synapse ; téléchargement prêt par BraTS 2023 GLI, qui
-  les reprend ; reste l'accord du dossier de données BraTS 2023.
-- Attendent Léonard : l'accord BraTS 2023 sur Synapse (T11), la session Colab (T19f).
+- BraTS : les données 2021 sont archivées sur Synapse ; accord BraTS 2023 accepté le 22/12,
+  téléchargement par BraTS 2023 GLI en file de calcul (f1e9, 23/12 vers 09:54).
+- Attend Léonard : la session Colab (T19f).
 
 ## Jeux de données
 
@@ -118,6 +118,7 @@ chaîne par `scripts/dataset_stats.py`, dans `docs/stats/<jeu>.md` (T19c).
 | c867 | MSD Brain : téléchargement, contrôle du split, statistiques, envoi Drive | 23/12 vers 05:12 | `data/logs/prepare_msd_brain.log` |
 | 2103 | MSD Liver : téléchargement, contrôle du split, statistiques | 23/12 vers 09:54 | `data/logs/prepare_msd_liver.log` |
 | 14e8 | LIDC : téléchargement (~20 h), conversion, statistiques | 23/12 vers 05:12, fin ~24/12 | `data/logs/prepare_lidc.log` |
+| f1e9 | BraTS 2021 par BraTS 2023 GLI : téléchargement (13,2 Go), contrôle des 1 251 cas, table de correspondance | 23/12 vers 09:54 | `data/logs/download_brats2021.log` |
 
 Ces tâches tournent dans la copie de travail : **les chemins MSD et LIDC de son code ne doivent pas
 changer** jusqu'à leur fin. Elle est passée sur `phase-1-suite` après la fusion ; depuis, seul le cas
@@ -179,9 +180,8 @@ les fichiers suivis ; `CLAUDE.local.md` et `docs/.mission-plan.md` restent hors 
 ## Ce qui attend Léonard
 
 1. **T11 — accès BraTS sur Synapse** : compte, jeton et équipe
-   « BraTS 2021 Participants Staging » : fait. Reste l'accord du dossier de données BraTS 2023
-   (<https://www.synapse.org/Synapse:syn64952532>, CC BY-NC). Ensuite : téléchargement (~13 Go),
-   puis T19g.
+   « BraTS 2021 Participants Staging », accord BraTS 2023 (CC BY-NC) : faits le 22/12. Le
+   téléchargement est en file (f1e9) ; ensuite T19g.
 2. **T19f — session Colab** : ouvrir
    <https://colab.research.google.com/github/lrivals/onco-imaging/blob/main/notebooks/colab_template.ipynb>
    avec un GPU, garder `REV = "main"` et mettre `DATASET = "msd_brain"` dans la cellule de
