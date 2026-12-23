@@ -176,6 +176,28 @@ def brats_correspondance(ch: dict) -> None:
     par_site = t[site].value_counts()
     ch["brats_correspondance"] = dict(cas=int(len(t)), sites=int(par_site.size), site_max=int(par_site.max()),
                                       site_min=int(par_site.min()), avec_2017=int(t["BraTS2017"].notna().sum()))
+    c = ch["brats_correspondance"]
+    cohorte = next((col for col in t.columns if col.startswith("Cohort")), None)
+    if cohorte:
+        c["cohortes"] = {str(k): int(v) for k, v in t[cohorte].value_counts().items()}
+    # Centres : numéros anonymes de la table (pas d'identifiant de cas). Sert à un test externe par centre laissé de côté.
+    c["cas_par_site"] = {str(int(k)): int(v) for k, v in par_site.items()}
+    # Cas déjà présents dans une édition antérieure (2017 à 2020), par centre : un centre à 0 n'a aucun cas commun
+    # avec MSD Task01 (tiré de BraTS 2016-2017), donc il peut tester sans fuite un modèle entraîné sur MSD.
+    anciennes = [col for col in ("BraTS2017", "BraTS2018", "BraTS2019", "BraTS2020") if col in t.columns]
+    if anciennes:
+        avant = t[anciennes].notna().any(axis=1)
+        c["cas_anterieurs_par_site"] = {str(int(k)): int(v) for k, v in avant.groupby(t[site]).sum().items()}
+    # Tumeur par groupe de centres (deux plus gros centres, puis le reste), pour juger d'un décalage entre centres.
+    f = data_dir() / "stats" / "brats2021_cases.csv"
+    if f.is_file():
+        df = pd.read_csv(f).merge(t[["BraTS2023", site]], left_on="case_id", right_on="BraTS2023", how="inner")
+        grands = [int(k) for k in par_site.index[:2]]
+        df["groupe"] = df[site].map(lambda s: f"site {int(s)}" if int(s) in grands else "autres sites")
+        c["par_groupe_de_sites"] = {
+            g: dict(cas=int(len(d)), **{f"{r}_ml": q(d[f"{r}_ml"]) for r in ("WT", "TC", "ET")},
+                    ET_absent=int((d["ET_ml"] == 0).sum()))
+            for g, d in df.groupby("groupe")}
 
 
 def msd_index(ch: dict) -> None:

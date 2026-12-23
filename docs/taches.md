@@ -6,6 +6,8 @@ M (une demi-journée), L (plusieurs jours).
 
 Les tâches de chaque phase passent sur la fiche de suivi du projet quand la phase précédente est close.
 
+Protocoles des expériences des phases 2 et suivantes (questions, critères fixés avant la mesure, lots) : [protocoles-experimentaux.md](protocoles-experimentaux.md).
+
 ## Phase 0 — Décisions de cadrage
 
 | Id | Tâche | Qui | Taille |
@@ -13,7 +15,7 @@ Les tâches de chaque phase passent sur la fiche de suivi du projet quand la pha
 | T01 | Choisir l'architecture générale : modèles indépendants, encodeur partagé + têtes (recommandé), ou généraliste | @toi | S |
 | T02 | Choisir la priorité : segmentation d'abord puis TNM (recommandé), tout en parallèle, ou fusion et TNM d'abord | @toi | S |
 | T03 | Choisir la forme : modules Python + notebooks, interface graphique, ou recherche reproductible avec MLflow | @toi | S |
-| T04 | Donner la mémoire GPU de la machine et l'accès Colab (gratuit, Pro) | @toi | S |
+| T04 | Donner la mémoire GPU de la machine et l'accès Colab (gratuit, Pro) | fait le 23/12 : Colab payant pour la phase 2 | S |
 | T05 | Choisir le niveau d'autonomie du projet (`pm set ia-oncologie autonomy ...`) | @toi | S |
 
 ## Phase 1 — Données (semaines 1-2)
@@ -37,8 +39,8 @@ Les tâches de chaque phase passent sur la fiche de suivi du projet quand la pha
 | T19c | Lire les résultats de la tâche 3cb9 (journaux `data/logs/prepare_*.log`), committer `docs/stats/` régénéré, relever les problèmes de géométrie de `conversion.csv`, dater l'envoi Drive dans `data-drive.md` | @ia | S | fait le 23/12 pour MSD (`docs/stats/msd_*.md` committés, envoi Drive daté) ; `conversion.csv` de LIDC attend le téléchargement DICOM (T15) |
 | T19d | Essai local du notebook sur un petit échantillon réel (`ONCO_DATASET=msd_brain ONCO_MAX_CASES=4`) | @ia | S | fait le 23/12 : 4 cas par split, 1 epoch sur CPU en 87 s, checkpoint, historique et MLflow écrits |
 | T19e | Place sur le Drive (23 Go libres) : MSD Liver (29 Go) et LIDC converti (~50 Go) n'y tiennent pas. Choisir : plus d'espace, version réduite de LIDC pour Colab (rééchantillonnée, recadrée), ou LIDC entraîné ailleurs ; MSD Liver se télécharge directement sur Colab | @toi | S | décidée le 22/12 : LIDC hors Colab pour l'instant (lieu d'entraînement choisi en phase 2), pas d'archive LIDC ; MSD Liver téléchargé directement sur Colab depuis le miroir AWS, sans passer par le Drive |
-| T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `REV = "main"`, `DATASET = "msd_brain"`) : montage du Drive, extraction de msd_brain, arrêt pendant l'entraînement et reprise, `experiments/<RUN>` dans `MyDrive/OncoImaging/runs/` | @toi | S | msd_brain est sur le Drive depuis le 22/12 : à faire |
-| T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) par comparaison des volumes, puis split BraTS par patient aligné sur `data/splits/msd_brain.csv` et vérifié par `splits.check_disjoint` dans un test ; labels BraTS 2023 1 nécrose, 2 œdème, 3 rehaussement (le 4 de 2021 devient 3, vérifié) ; la table BraTS2023_2017_GLI_Mapping.xlsx donne l'identifiant BraTS 2017 de 285 cas | @ia | M | données là depuis le 22/12 |
+| T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `REV = "main"`, `DATASET = "msd_brain"`) : montage du Drive, extraction de msd_brain, arrêt pendant l'entraînement et reprise, `experiments/<RUN>` dans `MyDrive/OncoImaging/runs/` | @toi | S | msd_brain est sur le Drive depuis le 22/12 : à faire ; BraTS ira aussi sur le Drive, envoi sur feu vert (décision du 23/12) |
+| T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) par comparaison des volumes, puis split BraTS par patient aligné sur `data/splits/msd_brain.csv` et vérifié par `splits.check_disjoint` dans un test ; labels BraTS 2023 1 nécrose, 2 œdème, 3 rehaussement (le 4 de 2021 devient 3, vérifié) ; la table BraTS2023_2017_GLI_Mapping.xlsx donne l'identifiant BraTS 2017 de 285 cas | @ia | M | données là depuis le 22/12 ; décidé le 23/12 : le centre 18 (382 cas, aucun patient commun avec MSD Brain) reste entier en test externe, le reste en 70/15/15 |
 | T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S | relecture par l'agent faite le 22/12 (7 corrections, [rapport](rapports/phase-1.md)) ; pull request [#1](https://github.com/lrivals/onco-imaging/pull/1) fusionnée par Léonard le 22/12 ; fait |
 
 Livrable : pipeline de données reproductible.
@@ -97,7 +99,7 @@ Livrable : premier prototype de stadification.
 
 | Id | Tâche | Qui | Taille |
 |---|---|---|---|
-| T60 | Rédiger les fiches des 39 articles déjà ingérés | @ia | M |
+| T60 | Rédiger les fiches des articles déjà ingérés (65 au 22/12, toutes faites selon `paperdb status` ; 8 articles arXiv en cours d'ajout) | fait | M |
 | T61 | Télécharger les 29 articles hors arXiv listés dans [bibliographie.md](bibliographie.md#à-télécharger-à-la-main) et les déposer dans `inbox/` avec leur .ris | @toi | M |
 | T61b | Ingérer les PDF déposés et leur donner leurs axes | @ia | S |
 | T62 | Articles de référence des jeux : MSD et BraTS 2021 ingérés ; BRATS 2015, LIDC-IDRI, CAMELYON16 et Duke dans T61 | fait | S |
