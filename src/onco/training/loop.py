@@ -5,9 +5,9 @@ historique, base MLflow sqlite), dossier que `drive_data.PeriodicSync` copie sur
 Relancer `run` avec la même config reprend après la dernière epoch terminée ; une config
 différente (hors nombre d'epochs) est refusée : changer de nom de run.
 
-Ce n'est pas encore la baseline de la phase 2 (T20) : pas de rééchantillonnage, pas de
-validation par fenêtre glissante sur tout le jeu de test. Elle vérifie la chaîne données →
-modèle → checkpoint → reprise → MLflow, sur le jeu synthétique ou un petit échantillon.
+Chaque epoch consigne dans MLflow sa durée et la mémoire maximale (GPU, RAM) ; le test par
+fenêtre glissante et son évaluation sont dans onco.training.infer (configs/brats_unet.yaml pour
+P1). Pas de rééchantillonnage : BraTS est déjà à 1 mm isotrope.
 """
 
 from __future__ import annotations
@@ -132,6 +132,16 @@ def build_model(config: dict, info: dict):
                 channels=m["channels"], strides=m["strides"], num_res_units=m["num_res_units"])
 
 
+def peak_memory(device) -> dict:
+    """Mémoire maximale (Go) : GPU depuis le dernier `reset_peak_memory_stats`, RAM du processus depuis son début."""
+    import resource
+
+    out = {"ram_max_gb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20, 3)}  # Linux : Ko
+    if torch.device(device).type == "cuda":
+        out["gpu_mem_max_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 3)
+    return out
+
+
 def _seed(seed: int) -> None:
     random.seed(seed)
     np.random.seed(seed)
@@ -206,11 +216,16 @@ def run(config: dict, out_dir: Path | None = None, mlflow_uri: str | None = None
     with mlflow.start_run(run_id=run_id, run_name=config["run"]) as mlrun:
         if run_id is None:
             mlflow.log_params({k: str(v) for k, v in _flat(config).items()})
+            mlflow.set_tags({"device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
+                             "torch": torch.__version__})
         run_id = mlrun.info.run_id
+        session_t0 = time.time()
         epochs, stop_after = train_conf["epochs"], config.get("stop_after")
         done_this_session = 0
         for epoch in range(start, epochs):
             t0 = time.time()
+            if device.type == "cuda":
+                torch.cuda.reset_peak_memory_stats()
             model.train()
             losses = []
             for batch in train_dl:
@@ -238,6 +253,7 @@ def run(config: dict, out_dir: Path | None = None, mlflow_uri: str | None = None
                     row[f"val_dice_{k}"] = float(v)
                 row["val_dice_mean"] = float(np.nanmean(per_class))
             row["seconds"] = round(time.time() - t0, 1)
+            row.update(peak_memory(device))
             history.append(row)
             mlflow.log_metrics({k: v for k, v in row.items() if k != "epoch"}, step=epoch + 1)
             is_best = "val_dice_mean" in row and (best is None or row["val_dice_mean"] > best)
@@ -253,8 +269,12 @@ def run(config: dict, out_dir: Path | None = None, mlflow_uri: str | None = None
             if stop_after and done_this_session >= stop_after and epoch + 1 < epochs:
                 print(f"arrêt demandé après {done_this_session} epoch(s) dans cette session", flush=True)
                 break
+        train_seconds = sum(h["seconds"] for h in history)
+        mlflow.log_metrics({"train_seconds_total": train_seconds,
+                            "session_seconds": round(time.time() - session_t0, 1)}, step=len(history))
     summary = {"run": config["run"], "dataset": config["dataset"], "epochs_done": len(history),
                "epochs": train_conf["epochs"], "best_val_dice_mean": best, "mlflow_run_id": run_id,
+               "train_seconds_total": sum(h["seconds"] for h in history),
                "device": device.type, "cases": {k: len(v) for k, v in files.items()}, "history": history}
     (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     pd.DataFrame(history).to_csv(out / "history.csv", index=False)

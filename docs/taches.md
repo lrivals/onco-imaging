@@ -47,6 +47,11 @@ Livrable : pipeline de données reproductible.
 
 ## Phase 2 — Segmentation et détection (semaines 3-5)
 
+Lots L1, L3 et L4 de [protocoles-experimentaux.md](protocoles-experimentaux.md) faits le 23/12 (branche
+`phase-2-l1-l3-l4`) : chargeur BraTS 4 canaux (`onco.data.brats`), évaluation (`onco.eval`, `scripts/evaluate.py`),
+`configs/brats_unet.yaml` et inférence de test (`onco.training.infer`). BraTS compte 1 251 cas pour 1 133 patients
+(118 seconds examens `-001`) : le split de L2 (T19g) les garde avec leur patient.
+
 | Id | Tâche | Qui | Taille |
 |---|---|---|---|
 | T20 | E1 : 3D U-Net MONAI sur BraTS (4 canaux), Dice / IoU / HD95 par région | @ia | L |

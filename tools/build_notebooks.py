@@ -29,18 +29,25 @@ Ce notebook relie les briques de la phase 1 :
    la commande à lancer.
 2. **Configuration** : `configs/train_template.yaml`, remplacée par les paramètres ci-dessous.
 3. **Entraînement** : 3D U-Net MONAI, checkpoint à chaque epoch (modèle, optimiseur, scheduler, epoch,
-   config, run MLflow) ; sur Colab, `experiments/<RUN>/` est copié sur le Drive toutes les 10 min et
-   à la fin. Relancer le notebook avec le même `RUN` reprend après la dernière epoch terminée.
+   config, run MLflow), durée et mémoire maximale de chaque epoch dans MLflow ; sur Colab,
+   `experiments/<RUN>/` est copié sur le Drive toutes les 10 min et à la fin. Relancer le notebook avec
+   le même `RUN` reprend après la dernière epoch terminée.
+4. **Test** : fenêtre glissante sur `test` et `test_externe` (s'il existe), évaluation par `onco.eval`
+   (Dice, HD95, lésions, calibration, intervalles à 95 %) dans `experiments/<RUN>/eval/<split>/`. Une
+   session coupée reprend au premier cas non évalué. Pas de test tant que l'entraînement n'est pas fini.
 
 Paramètres (variables d'environnement `ONCO_*` ou valeurs ci-dessous) :
 
 | Paramètre | Défaut | Rôle |
 |---|---|---|
-| `DATASET` | `synthetic` | `synthetic`, `msd_brain`, `msd_liver`, `lidc`, `brats2021` |
-| `RUN` | `gabarit-essai` | nom du run : dossier `experiments/<RUN>/` |
-| `EPOCHS` | 2 | nombre total d'epochs |
+| `CONFIG` | `train_template` | fichier `configs/<CONFIG>.yaml` (P1 : `brats_unet`) |
+| `DATASET` | celui de la config | `synthetic`, `msd_brain`, `msd_liver`, `lidc`, `brats2021` |
+| `SEED` | celle de la config | graine ; donnée, elle s'ajoute au nom du run (`brats-unet-s0`) |
+| `RUN` | celui de la config | nom du run : dossier `experiments/<RUN>/` |
+| `EPOCHS` | celui de la config | nombre total d'epochs |
 | `STOP_AFTER` | aucun | arrêter après n epochs dans cette session (essai de reprise) |
 | `MAX_CASES` | aucun | limiter le nombre de cas par split (petit échantillon) |
+| `OVERRIDES` | aucun | JSON fusionné dans la config, ex. `{"data": {"patch": [64, 64, 64]}}` (essai CPU) |
 | `SPLIT_FILE` | aucun | split provisoire (csv), à la place de `data/splits/<jeu>.csv` (essai avant le split fixé) |
 | `REV` | `main` | branche ou commit cloné sur Colab |
 
@@ -53,12 +60,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-DATASET = os.environ.get("ONCO_DATASET", "synthetic")
-RUN = os.environ.get("ONCO_RUN", "gabarit-essai")
-EPOCHS = int(os.environ.get("ONCO_EPOCHS", "2"))
+CONFIG = os.environ.get("ONCO_CONFIG", "train_template")
+DATASET = os.environ.get("ONCO_DATASET")            # None : celui de la config
+SEED = int(os.environ["ONCO_SEED"]) if os.environ.get("ONCO_SEED") else None
+RUN = os.environ.get("ONCO_RUN")                    # None : celui de la config (+ -s<SEED>)
+EPOCHS = int(os.environ["ONCO_EPOCHS"]) if os.environ.get("ONCO_EPOCHS") else None
 STOP_AFTER = int(os.environ["ONCO_STOP_AFTER"]) if os.environ.get("ONCO_STOP_AFTER") else None
 MAX_CASES = int(os.environ["ONCO_MAX_CASES"]) if os.environ.get("ONCO_MAX_CASES") else None
 SPLIT_FILE = os.environ.get("ONCO_SPLIT_FILE") or None
+OVERRIDES = os.environ.get("ONCO_OVERRIDES") or None  # JSON fusionné dans la config
 REV = os.environ.get("ONCO_REV", "main")
 DRIVE_DIR = "/content/drive/MyDrive/OncoImaging"   # data/*.tar et runs/ ; None : pas de Drive
 REPO_URL = "https://github.com/lrivals/onco-imaging.git"
@@ -85,6 +95,11 @@ sys.path.insert(0, str(ROOT / "src"))
 os.chdir(ROOT)
 
 from onco import drive_data  # noqa: E402
+from onco.paths import load_config  # noqa: E402
+
+config = load_config(CONFIG)
+DATASET = DATASET or config["dataset"]
+RUN = RUN or config["run"] + (f"-s{SEED}" if SEED is not None else "")
 
 OUT = f"experiments/{RUN}"
 if COLAB and DRIVE_DIR:
@@ -94,15 +109,26 @@ if COLAB and DRIVE_DIR:
         drive_data.prepare_data(DATASET, drive_dir=DRIVE_DIR)
 elif DATASET != "synthetic":  # local : archive du Drive par rclone, jamais de téléchargement implicite
     drive_data.prepare_data(DATASET, drive_dir=None, download=False)
-print(f"ROOT={ROOT}  DATASET={DATASET}  RUN={RUN}  COLAB={COLAB}")'''
+print(f"ROOT={ROOT}  CONFIG={CONFIG}  DATASET={DATASET}  RUN={RUN}  COLAB={COLAB}")'''
 
-CONFIG = '''# Configuration : gabarit + paramètres
-from onco.paths import load_config
+CONFIG = '''# Configuration : configs/<CONFIG>.yaml + paramètres
 from onco.training.loop import dataset_files
 
-config = load_config("train_template")
+import json
+
+
+def merge(base, extra):
+    for k, v in extra.items():
+        base[k] = merge(base.get(k, {}), v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+    return base
+
+
+merge(config, json.loads(OVERRIDES) if OVERRIDES else {})
 config.update(dataset=DATASET, run=RUN, stop_after=STOP_AFTER)
-config["train"]["epochs"] = EPOCHS
+if EPOCHS:
+    config["train"]["epochs"] = EPOCHS
+if SEED is not None:
+    config["train"]["seed"] = SEED
 config["data"]["max_cases"] = MAX_CASES
 if SPLIT_FILE:
     config["data"]["split_file"] = SPLIT_FILE
@@ -115,6 +141,17 @@ from onco.training.loop import run
 with drive_data.PeriodicSync(OUT, DRIVE_DIR if COLAB else None):
     summary = run(config, out_dir=ROOT / OUT)
 print({k: v for k, v in summary.items() if k != "history"})'''
+
+INFER = '''# Test : fenêtre glissante sur test et test_externe, évaluation (onco.eval), seulement en fin d'entraînement
+from onco.training.infer import infer
+
+if summary["epochs_done"] < config["train"]["epochs"]:
+    print("entraînement pas fini : test sauté (relancer avec le même RUN)")
+    tests = {}
+else:
+    with drive_data.PeriodicSync(OUT, DRIVE_DIR if COLAB else None):
+        tests = infer(config, out_dir=ROOT / OUT)
+tests'''
 
 RESULTS = '''# Historique et suivi MLflow
 import mlflow
@@ -135,7 +172,7 @@ def build() -> nbf.NotebookNode:
         "colab": {"provenance": [], "gpuType": "T4"},
     })
     nb.cells = [nbf.v4.new_markdown_cell(INTRO), nbf.v4.new_code_cell(SETUP), nbf.v4.new_code_cell(CONFIG),
-                nbf.v4.new_code_cell(TRAIN), nbf.v4.new_code_cell(RESULTS)]
+                nbf.v4.new_code_cell(TRAIN), nbf.v4.new_code_cell(INFER), nbf.v4.new_code_cell(RESULTS)]
     for i, cell in enumerate(nb.cells):
         cell["id"] = f"cell-{i}"
     return nb

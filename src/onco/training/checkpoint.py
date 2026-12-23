@@ -71,8 +71,10 @@ def load_checkpoint(path: Path, *, model, optimizer=None, scheduler=None, scaler
     return {k: payload.get(k) for k in ("epoch", "config", "history", "best", "mlflow_run_id")}
 
 
-def config_differences(saved: dict, current: dict, ignore=("train.epochs", "run", "stop_after")) -> list[str]:
-    """Clés dont la valeur diffère entre la config du checkpoint et la config courante."""
+def config_differences(saved: dict, current: dict,
+                       ignore=("train.epochs", "run", "stop_after", "infer")) -> list[str]:
+    """Clés dont la valeur diffère entre la config du checkpoint et la config courante (une clé de `ignore`
+    couvre aussi ses sous-clés : `infer` ne règle que l'inférence, pas l'entraînement)."""
     def flat(d, prefix=""):
         out = {}
         for k, v in d.items():
@@ -81,5 +83,5 @@ def config_differences(saved: dict, current: dict, ignore=("train.epochs", "run"
         return out
     a, b = flat(saved or {}), flat(current or {})
     return sorted(k for k in set(a) | set(b)
-                  if k not in ignore and json.dumps(a.get(k), sort_keys=True, default=str)
+                  if not any(k == i or k.startswith(i + ".") for i in ignore) and json.dumps(a.get(k), sort_keys=True, default=str)
                   != json.dumps(b.get(k), sort_keys=True, default=str))
