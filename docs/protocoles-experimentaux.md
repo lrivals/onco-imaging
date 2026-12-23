@@ -63,7 +63,12 @@ entraînements 3D sur Colab.
 - Données en local : **BraTS 1 251 cas** (copie BraTS 2023 GLI), **MSD Brain 484 cas annotés**, **MSD Liver 131**,
   MD5 vérifiés.
 - Splits fixés (`data/splits/`) : msd_brain 339 / 73 / 72 ; msd_liver 92 / 20 / 19 ; lidc 708 / 151 / 151
-  patients.
+  patients ; brats2021 608 / 131 / 130 patients et 382 cas (264 patients, centre 18) en `test_externe` (T19g, 23/12,
+  `data/splits/brats2021.json`).
+- Correspondance MSD Brain ↔ BraTS faite (T19g, [correspondance-msd-brats.md](correspondance-msd-brats.md)) :
+  262 cas BraTS sont le même examen qu'un cas MSD, aucun au centre 18. MSD Brain compte plusieurs examens d'un même
+  sujet, et 59 sujets sont répartis sur plusieurs ensembles de `msd_brain.csv` (fuite interne à MSD, laissée telle
+  quelle : MSD Brain ne sert seul à aucun protocole).
 - Essai réel du notebook (T19d) : MSD Brain, 4 cas par split, 1 epoch sur CPU en 87 s. Le Dice obtenu (0,011)
   ne mesure rien : seule la chaîne est vérifiée.
 - Statistiques par jeu : `docs/stats/msd_brain.md`, `docs/stats/msd_liver.md`, `docs/stats/lidc.md`, et pour BraTS
@@ -73,8 +78,6 @@ entraînements 3D sur Colab.
 
 **En cours ou à faire** :
 
-- T19g, correspondance MSD Brain ↔ BraTS et split BraTS : possible, les données sont là ; centre 18 en test
-  externe (décision 1, section 6).
 - T19f, session Colab réelle : attend Léonard.
 - Pas de chargeur BraTS dans `onco.training.loop`. Défaut relevé : `configs/data.yaml` décrit encore BraTS avec les
   labels 2021 (4 = rehaussement, `root: raw/brats2021`), alors que la copie téléchargée code le rehaussement 3
@@ -94,16 +97,16 @@ entraînements 3D sur Colab.
 
 | Jeu | Usage prévu | État | Licence | Taille, classes, déséquilibre | Découpage, fuites | Écart avec la littérature |
 |---|---|---|---|---|---|---|
-| BraTS 2021 (copie BraTS 2023 GLI) | P1, P2, P3, P4 (source), P6 | en local, pas sur le Drive | Synapse, CC BY-NC 4.0 : non commercial, remerciement et citations imposés | 1 251 cas, 4 séquences IRM, 240×240×155 à 1 mm, en **LPS** (MSD est en RAS). WT médiane 89,3 mL (1 voxel sur 100) ; TC absent dans 6 cas ; **ET absent dans 33 cas**, 1 voxel sur 496 (`chiffres.json` de `dataset_figures.py`) | pas encore de split. **23 centres** : 511 cas au centre 1, 382 au centre 18, 4 au plus petit. **Le centre 18 n'a aucun cas dans une édition antérieure (2017-2020)**, donc aucun dans MSD Brain (`cas_anterieurs_par_site`) | littérature : CV 5 plis sur 1 251 cas, ou test caché du challenge ; ici, split fixe. Pas comparable au chiffre près |
-| MSD Task01 BrainTumour | aucun usage seul, car c'est un sous-ensemble de BraTS | en local et sur le Drive | CC BY-SA 4.0 | 484 cas ; ET absent dans 12 ; labels **différents de BraTS** (1 œdème, 2 non rehaussé, 3 rehaussé) | split fixé 339/73/72. **Patients repris de BraTS 2016-2017** : fuite si l'on entraîne sur l'un et teste sur l'autre | nnU-Net donne des Dice par label MSD (œdème, non rehaussé, rehaussé), pas par région WT/TC/ET |
+| BraTS 2021 (copie BraTS 2023 GLI) | P1, P2, P3, P4 (source), P6 | en local, pas sur le Drive | Synapse, CC BY-NC 4.0 : non commercial, remerciement et citations imposés | 1 251 cas, 4 séquences IRM, 240×240×155 à 1 mm, en **LPS** (MSD est en RAS). WT médiane 89,3 mL (1 voxel sur 100) ; TC absent dans 6 cas ; **ET absent dans 33 cas**, 1 voxel sur 496 (`chiffres.json` de `dataset_figures.py`) | split fixé 608/131/130 patients + 382 cas du centre 18 en `test_externe`, aligné sur MSD Brain pour 262 patients (T19g). **23 centres** : 511 cas au centre 1, 382 au centre 18, 4 au plus petit. **Le centre 18 n'a aucun cas dans une édition antérieure (2017-2020)**, donc aucun dans MSD Brain (`cas_anterieurs_par_site`) | littérature : CV 5 plis sur 1 251 cas, ou test caché du challenge ; ici, split fixe. Pas comparable au chiffre près |
+| MSD Task01 BrainTumour | aucun usage seul, car c'est un sous-ensemble de BraTS | en local et sur le Drive | CC BY-SA 4.0 | 484 cas ; ET absent dans 12 ; labels **différents de BraTS** (1 œdème, 2 non rehaussé, 3 rehaussé) | split fixé 339/73/72. **Patients repris de BraTS 2016-2017** : fuite si l'on entraîne sur l'un et teste sur l'autre. **Plusieurs examens d'un même sujet**, 59 sujets sur plusieurs ensembles (T19g) | nnU-Net donne des Dice par label MSD (œdème, non rehaussé, rehaussé), pas par région WT/TC/ET |
 | MSD Task03 Liver | P4 (cible), P6 | en local ; téléchargé directement sur Colab | CC BY-SA 4.0 | 131 cas CT, 74 à 987 coupes, coupe de 0,7 à 5 mm. **Tumeur absente dans 13 cas**, 1 voxel sur 4 345 en médiane (`docs/stats/msd_liver.md`) | split fixé 92/20/19. **Test de 19 patients** : intervalles larges. Ce sont les 131 cas d'entraînement de LiTS | nnU-Net : CV 5 plis sur 131 cas ; LiTS : test caché de 70 cas (les 70 cas MSD sans label) |
 | LIDC-IDRI | P5 | **2 scanners sur 1 018** ; à télécharger par Léonard ; hors Colab (décision T19e) | CC BY 3.0 | 1 018 scans, 2 651 nodules ; diamètre médian 7,8 mm ; 135 scans sans nodule ; **29 % des nodules tracés par un seul lecteur** (`docs/stats/lidc.md`) | split fixé 708/151/151 patients ; **8 patients à deux scanners** gardés ensemble | les bancs dérivés (LUNA16, par exemple) filtrent nodules et lecteurs autrement : vérité terrain à fixer avant de comparer |
 | CAMELYON16, CPTAC, Duke | phase 4 | rien de téléchargé | CC0 ; CC BY 4.0 ; CC BY-NC 4.0 | — | — | — |
 
 ### Ce que ces limites imposent
 
-- **BraTS et MSD Brain ne se mélangent pas sans table de correspondance.** Tant que T19g n'est pas faite, MSD
-  Brain ne sert ni de test externe à un modèle BraTS ni l'inverse. Le centre 18, absent des éditions antérieures,
+- **BraTS et MSD Brain ne se mélangent pas.** MSD Brain ne sert ni de test externe à un modèle BraTS ni l'inverse :
+  la table de correspondance (T19g) aligne les splits, elle ne rend pas les jeux indépendants. Le centre 18, absent des éditions antérieures,
   peut tester l'un et l'autre sans fuite.
 - **Le centre 18 peut servir de test externe réel.** C'est un seul centre avec une tumeur comparable aux autres
   (WT médiane 93,4 mL au centre 18, 76,3 mL au centre 1, 107,5 mL dans les 21 autres centres). Il ne contient que 4
@@ -146,8 +149,8 @@ Classés par rapport intérêt/coût, en tenant compte des dépendances. Règles
   moins de 1 mL.
 - **Lacunes** : validation externe ; petites lésions ; comparaisons sans incertitude.
 - **Jeux et découpage** : BraTS, centre 18 (382 cas) mis entièrement de côté comme `test_externe`. Les 869 autres
-  cas sont découpés en 70/15/15 par patient, alignés sur `data/splits/msd_brain.csv` pour les patients communs
-  (T19g), et vérifiés par `splits.check_disjoint`.
+  cas sont découpés en 70/15/15 par patient (608 / 131 / 130, `data/splits/brats2021.csv`), alignés sur
+  `data/splits/msd_brain.csv` pour les 262 patients communs (T19g), et vérifiés par `splits.check_disjoint`.
 - **Références** : nnU-Net 91,24 % de Dice moyen, BraTS 2021, CV 5 plis (Isensee et al., 2024, Table 1). nnU-Net
   0,908 et Swin UNETR 0,913 (Hatamizadeh et al., 2022, Table 2). **Non comparables au chiffre près** : même
   cohorte, mais CV sur 1 251 cas contre un split fixe sans le centre 18. Elles servent seulement de garde-fou.

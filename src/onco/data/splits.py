@@ -82,6 +82,68 @@ def build_split(cases: pd.DataFrame, ratios: Mapping[str, float], seed: int) -> 
     return out
 
 
+def assign_with_fixed(patients: Iterable[str], ratios: Mapping[str, float], seed: int,
+                      fixed: Mapping[str, str]) -> dict[str, str]:
+    """Comme `assign_patients`, sans strate, quand une partie des patients a déjà son split (`fixed`).
+
+    Les effectifs visés portent sur tous les patients (`split_counts`) ; les patients libres comblent ce qui
+    manque à chaque split après les patients imposés. Si un split est déjà trop plein, les libres se répartissent
+    entre les autres au prorata de ce qui leur manque."""
+    patients = sorted(set(patients))
+    fixed = {p: s for p, s in fixed.items() if p in set(patients)}
+    unknown = set(fixed.values()) - set(SPLITS)
+    if unknown:
+        raise ValueError(f"split imposé inconnu : {sorted(unknown)}")
+    target = split_counts(len(patients), ratios)
+    imposed = {s: sum(1 for v in fixed.values() if v == s) for s in SPLITS}
+    free = [p for p in patients if p not in fixed]
+    missing = {s: max(0, target[s] - imposed[s]) for s in SPLITS}
+    if sum(missing.values()) != len(free):
+        weights = missing if sum(missing.values()) > 0 else dict(ratios)
+        missing = split_counts(len(free), weights)
+    rng = np.random.default_rng([seed, zlib.crc32(b"fixed")])
+    order = [free[i] for i in rng.permutation(len(free))]
+    out = dict(fixed)
+    start = 0
+    for s in SPLITS:
+        for p in order[start:start + missing[s]]:
+            out[p] = s
+        start += missing[s]
+    return out
+
+
+def build_split_external(cases: pd.DataFrame, ratios: Mapping[str, float], seed: int,
+                         external: Iterable[str] = (), fixed: Mapping[str, str] | None = None) -> pd.DataFrame:
+    """Split avec un ensemble externe : les patients de `external` vont entiers en `test_externe`, les autres en
+    train/val/test (`assign_with_fixed`, avec les splits imposés de `fixed`). La colonne `stratum` de `cases`
+    est recopiée telle quelle (description, pas de stratification)."""
+    cases = cases.copy()
+    if "stratum" not in cases:
+        cases["stratum"] = "all"
+    if cases["case_id"].duplicated().any():
+        raise ValueError("case_id en double")
+    external = set(external)
+    fixed = dict(fixed or {})
+    clash = sorted(external & set(fixed))
+    if clash:
+        raise ValueError(f"patients à la fois externes et imposés : {clash[:5]}")
+    inner = sorted(set(cases["patient_id"]) - external)
+    assignment = assign_with_fixed(inner, ratios, seed, fixed)
+    assignment.update({p: EXTERNAL for p in external})
+    cases["split"] = cases["patient_id"].map(assignment)
+    order = {s: i for i, s in enumerate(KNOWN_SPLITS)}
+    out = cases.assign(_o=cases["split"].map(order)).sort_values(["_o", "patient_id", "case_id"])
+    out = out[COLUMNS].reset_index(drop=True)
+    check_no_leak(out)
+    return out
+
+
+def split_digest(df: pd.DataFrame) -> str:
+    """Empreinte du split lui-même (cas, patient, ensemble) : change dès qu'un cas change d'ensemble."""
+    text = "\n".join(sorted(f"{c}\t{p}\t{s}" for c, p, s in zip(df["case_id"], df["patient_id"], df["split"])))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
 def check_no_leak(df: pd.DataFrame) -> None:
     """Lève SplitLeakError si un patient a des cas dans plusieurs splits, si un split est
     inconnu, ou si un patient_id manque (NaN ou chaîne vide, selon la lecture du csv)."""
@@ -139,6 +201,7 @@ def save_split(df: pd.DataFrame, path: Path, **meta) -> dict:
                       for s in KNOWN_SPLITS if s in SPLITS or (df["split"] == s).any()},
         "patients_per_stratum": per_stratum,
         "digest": patients_digest(df),
+        "split_digest": split_digest(df),
     }
     path.with_suffix(".json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n",
                                          encoding="utf-8")

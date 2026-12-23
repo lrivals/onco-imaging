@@ -6,7 +6,8 @@ Lit ce qui existe, sans rien recalculer sur les images :
 - data/stats/<jeu>_cases.csv (produits par scripts/dataset_stats.py) ;
 - data/processed/lidc/nodules.csv (nodules regroupés par pylidc) ;
 - data/stats/msd_brain_partiel.json (intensités sur les premiers volumes téléchargés, tant que le jeu est incomplet) ;
-- data/splits/*.csv.
+- data/splits/*.csv, et data/splits/correspondance/msd_brain_brats2021.json (correspondance MSD Brain ↔ BraTS,
+  T19g : comptes seulement).
 Écrit docs/rapports/donnees/figures/*.pdf et docs/rapports/donnees/chiffres.json (agrégats seulement : rien qui
 identifie un cas ne sort de data/).
 """
@@ -29,9 +30,10 @@ from onco.paths import ROOT, SPLITS_DIR, data_dir, load_config  # noqa: E402
 OUT = ROOT / "docs" / "rapports" / "donnees"
 FIG = OUT / "figures"
 SPLITS = ("train", "val", "test")
+EXTERNE = "test_externe"
 PETIT_MM = 6  # nodule « petit » : diamètre sous ce seuil (pointillé de la figure, première classe du tableau)
 # Palette de référence (mode clair) : trois premiers emplacements, validés ensemble ; un découpage = une couleur.
-COUL = {"train": "#257de0", "val": "#f47230", "test": "#00b894", "non découpé": "#9c9c9c"}
+COUL = {"train": "#257de0", "val": "#f47230", "test": "#00b894", "test_externe": "#8e5bd6", "non découpé": "#9c9c9c"}
 TEXTE, TEXTE2, GRILLE = "#191919", "#666666", "#e0e0e0"
 
 plt.rcParams.update({
@@ -52,7 +54,7 @@ def q(s) -> dict:
 
 
 def hist_splits(ax, df: pd.DataFrame, col: str, bins, log=False):
-    for s in (*SPLITS, "non découpé"):
+    for s in (*SPLITS, EXTERNE, "non découpé"):
         if not (df["split"] == s).any():
             continue
         v = pd.to_numeric(df.loc[df["split"] == s, col], errors="coerce").dropna()
@@ -66,7 +68,9 @@ def splits_summary() -> dict:
     for f in sorted(SPLITS_DIR.glob("*.csv")):
         df = pd.read_csv(f)
         out[f.stem] = {s: dict(cas=int((df["split"] == s).sum()), patients=int(df.loc[df["split"] == s, "patient_id"].nunique()))
-                       for s in SPLITS}
+                       for s in (*SPLITS, EXTERNE) if s in SPLITS or (df["split"] == s).any()}
+        if "stratum" in df and (df["stratum"] == "msd_brain").any():  # BraTS : patients alignés sur MSD Brain
+            out[f.stem]["patients_alignes_msd"] = int(df.loc[df["stratum"] == "msd_brain", "patient_id"].nunique())
         out[f.stem]["patients_plusieurs_cas"] = int((df.groupby("patient_id")["case_id"].nunique() > 1).sum())
     return out
 
@@ -200,6 +204,13 @@ def brats_correspondance(ch: dict) -> None:
             for g, d in df.groupby("groupe")}
 
 
+def msd_brats(ch: dict) -> None:
+    """Résumé de la correspondance MSD Brain ↔ BraTS (scripts/match_msd_brats.py), sans la liste des sujets."""
+    f = SPLITS_DIR / "correspondance" / "msd_brain_brats2021.json"
+    if f.is_file():
+        ch["msd_brats"] = {k: v for k, v in json.loads(f.read_text()).items() if not k.endswith("_liste")}
+
+
 def msd_index(ch: dict) -> None:
     """dataset.json des tâches MSD : cas annotés et cas publiés sans label (imagesTs), tels que le jeu les déclare."""
     for name, task in (("msd_brain", "Task01_BrainTumour"), ("msd_liver", "Task03_Liver")):
@@ -255,13 +266,15 @@ def write_tex(ch: dict) -> None:
     """docs/rapports/donnees/genere.tex : drapeaux (jeux disponibles), macros et tableaux tirés de chiffres.json."""
     out = ["% Généré par scripts/dataset_figures.py : ne pas modifier à la main.", ""]
     for key, flag in (("lidc", "lidc"), ("msd_brain_partiel", "msdpartiel"), ("msd_brain", "msdbrain"),
-                      ("msd_liver", "msdliver"), ("brats2021", "brats"), ("brats_correspondance", "bratscorr")):
+                      ("msd_liver", "msdliver"), ("brats2021", "brats"), ("brats_correspondance", "bratscorr"), ("msd_brats", "msdbrats")):
         out += [f"\\newif\\if{flag}", f"\\{flag}{'true' if key in ch else 'false'}"]
     rows = []
     for ds, sp in ch["splits"].items():
         rows.append(f"\\texttt{{{ds.replace('_', chr(92) + '_')}}} & " + " & ".join(
-            f"{f(sp[s]['cas'])} / {f(sp[s]['patients'])}" for s in SPLITS) + " \\\\")
-    out += ["", "\\newcommand{\\tableSplits}{%", *tabular("lrrr", "Jeu & Train (cas / patients) & Val & Test", rows), "}"]
+            f"{f(sp[s]['cas'])} / {f(sp[s]['patients'])}" if s in sp else "--" for s in (*SPLITS, EXTERNE))
+            + " \\\\")
+    out += ["", "\\newcommand{\\tableSplits}{%",
+            *tabular("lrrrr", "Jeu & Train (cas / patients) & Val & Test & Test externe", rows), "}"]
     # Patients par ensemble, un nombre par macro : \\splitMsdBrainVal, \\splitLidcTest, \\splitMsdLiverPatients…
     for ds, sp in ch["splits"].items():
         # brats2021 → Brats : pas de chiffre dans un nom de macro
@@ -269,6 +282,12 @@ def write_tex(ch: dict) -> None:
         out += [f"\\newcommand{{\\split{nom}{s.capitalize()}}}{{{f(sp[s]['patients'])}}}" for s in SPLITS]
         out.append(f"\\newcommand{{\\split{nom}Patients}}{{{f(sum(sp[s]['patients'] for s in SPLITS))}}}")
         out.append(f"\\newcommand{{\\split{nom}PatientsPlusieursCas}}{{{f(sp.get('patients_plusieurs_cas', 0))}}}")
+        if EXTERNE in sp:  # \\splitBratsTestExterne (patients), \\splitBratsTestExterneCas, \\splitBratsCasInternes
+            out += [f"\\newcommand{{\\split{nom}TestExterne}}{{{f(sp[EXTERNE]['patients'])}}}",
+                    f"\\newcommand{{\\split{nom}TestExterneCas}}{{{f(sp[EXTERNE]['cas'])}}}",
+                    f"\\newcommand{{\\split{nom}CasInternes}}{{{f(sum(sp[s]['cas'] for s in SPLITS))}}}"]
+        if "patients_alignes_msd" in sp:
+            out.append(f"\\newcommand{{\\split{nom}AlignesMsd}}{{{f(sp['patients_alignes_msd'])}}}")
     ratios = load_config("data")["splits"]["ratios"]
     out += [f"\\newcommand{{\\splitProportions}}{{{'/'.join(f(100 * ratios[s]) for s in SPLITS)}}}",
             f"\\newcommand{{\\lidcConsensus}}{{{f(100 * CONSENSUS)}}}"]
@@ -313,6 +332,27 @@ def write_tex(ch: dict) -> None:
                 f"\\newcommand{{\\bratsSiteMin}}{{{f(c['site_min'])}}}",
                 f"\\newcommand{{\\bratsSitePart}}{{{f(100 * c['site_max'] / c['cas'])}}}",
                 f"\\newcommand{{\\bratsAvecDeuxMilleDixSept}}{{{f(c['avec_2017'])}}}"]
+    if "msd_brats" in ch:  # correspondance MSD Brain ↔ BraTS (T19g) : \\corrIdentique, \\corrSujetsPlusieursSplits…
+        c = ch["msd_brats"]
+        li, t = c["liens"], c.get("table_brats2023", {})
+        m = dict(corrIdentique=li["identique"], corrMemeExamen=li["meme_examen"], corrMemePatient=li["meme_patient"],
+                 corrAmbigu=li["ambigu"], corrAbsent=li["absent"], corrCasMsdLies=c["cas_msd_lies"],
+                 corrCasBratsMemeExamen=c["cas_brats_meme_examen"], corrSujetsMsd=c["sujets_avec_msd"],
+                 corrSujetsMsdBrats=c["sujets_msd_et_brats"], corrSujetsMsdSeul=c["sujets_msd_seul"],
+                 corrSujetsPlusieursCas=c["sujets_plusieurs_cas_msd"],
+                 corrCasSujetsPlusieursCas=c["cas_msd_dans_sujets_a_plusieurs_cas"],
+                 corrSujetsPlusieursSplits=c["sujets_msd_dans_plusieurs_splits"],
+                 corrCouplesDifferents=c["calibrage"]["couples_patients_differents"])
+        out += [""] + [f"\\newcommand{{\\{k}}}{{{f(v)}}}" for k, v in m.items()]
+        r = dict(corrRMaxDifferents=c["calibrage"]["r_max_patients_differents"], corrRPatient=c["seuils"]["r_patient"],
+                 corrRExamen=c["seuils"]["r_examen"], corrRAmbigu=c["seuils"]["r_ambigu"],
+                 corrRSecondExamenMin=c["calibrage"]["r_meme_patient_000_001"]["min"],
+                 corrRSecondExamenMax=c["calibrage"]["r_meme_patient_000_001"]["max"])
+        out += [f"\\newcommand{{\\{k}}}{{{f(v, 3)}}}" for k, v in r.items()]
+        if t:
+            out += [f"\\newcommand{{\\corrIdDeuxMilleDixSeptRetrouves}}{{{f(t['cas_avec_id_2017_retrouves_dans_msd'])}}}",
+                    f"\\newcommand{{\\corrSansIdDeuxMilleDixSept}}{{{f(t['cas_meme_examen_sans_id_2017'])}}}",
+                    f"\\newcommand{{\\corrCentreDixHuit}}{{{f(t['patients_lies_au_centre_18'])}}}"]
     if "lidc" in ch:
         r = ch["lidc"]
         m = dict(lidcScans=f(r["scans"]), lidcPatients=f(r["patients"]), lidcNodules=f(r["nodules"]),
@@ -366,6 +406,7 @@ def main() -> int:
     msd_complet(ch, "brats2021", ["WT", "TC", "ET"])
     brats_correspondance(ch)
     msd_index(ch)
+    msd_brats(ch)
     (OUT / "chiffres.json").write_text(json.dumps(ch, indent=1, ensure_ascii=False), encoding="utf-8")
     write_tex(json.loads(json.dumps(ch)))  # clés en texte, comme dans chiffres.json
     print("jeux :", ", ".join(k for k in ch if k not in ("splits", "geometrie", "msd_index")))
