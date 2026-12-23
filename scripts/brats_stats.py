@@ -3,9 +3,10 @@
     python scripts/brats_stats.py [--workers 2]
 
 dataset_stats.py lit les jeux au format MSD (dataset.json) ; BraTS n'en a pas. Ce script retrouve les cas par leur
-segmentation, prend la séquence T1 avec injection comme image (géométrie et intensités) et calcule, avec la même
-fonction que les autres jeux, les volumes des régions WT, TC et ET.
-Labels : 2023 (noms BraTS-GLI-...) 1 nécrose, 2 œdème, 3 rehaussement ; 2021 (BraTS2021_...) : 4 au lieu de 3.
+segmentation (`onco.data.brats.find_cases`), prend la séquence T1 avec injection comme image (géométrie et
+intensités) et calcule, avec la même fonction que les autres jeux, les volumes des régions WT, TC et ET.
+Labels bruts (`brats.RAW_LABELS`) : 2023 (BraTS-GLI-...) 1 nécrose, 2 œdème, 3 rehaussement ; 2021 (BraTS2021_...) :
+4 au lieu de 3.
 La colonne split vient de data/splits/brats2021.csv s'il existe (fait après la correspondance avec MSD, T19g).
 """
 
@@ -17,12 +18,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from onco.data import stats
+from onco.data import brats, stats
 from onco.paths import SPLITS_DIR, data_dir
 
-LABELS = {"2023": {0: "fond", 1: "necrose", 2: "oedeme", 3: "tumeur_rehaussee"},
-          "2021": {0: "fond", 1: "necrose", 2: "oedeme", 4: "tumeur_rehaussee"}}
-REGIONS = {"2023": {"WT": [1, 2, 3], "TC": [1, 3], "ET": [3]}, "2021": {"WT": [1, 2, 4], "TC": [1, 4], "ET": [4]}}
+LABELS, REGIONS = brats.RAW_LABELS, brats.RAW_REGIONS
 
 
 def _one(args):
@@ -41,14 +40,8 @@ def main(argv=None) -> int:
     root = data_dir() / "raw" / "brats2021"
     if not (root / ".complete").is_file():
         raise SystemExit("brats2021 non téléchargé (pas de témoin .complete)")
-    jobs = []
-    for seg in sorted(root.rglob("*seg.nii.gz")):
-        if seg.name.startswith("._"):
-            continue
-        cid = seg.name[: -len("seg.nii.gz")]
-        version = "2023" if cid.endswith("-") else "2021"
-        image = seg.parent / f"{cid}{'t1c' if version == '2023' else 't1ce'}.nii.gz"
-        jobs.append((cid.rstrip("-_"), str(image), str(seg), version))
+    t1c = brats.CHANNELS.index("t1c")
+    jobs = [(r.case_id, r.image[t1c], r.label, r.version) for r in brats.find_cases(root).itertuples()]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         df = pd.DataFrame(list(pool.map(_one, jobs, chunksize=4)))
     split = SPLITS_DIR / "brats2021.csv"

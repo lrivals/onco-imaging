@@ -29,8 +29,10 @@ datasets:
     labels: {0: fond, 1: nodule}  # consensus >= 50 % des lecteurs, nodules >= 3 mm
     regions: {nodule: [1]}
   brats2021:
-    kind: brats
-    root: raw/brats2021          # accès à obtenir (T11)
-    modality: MR
-    labels: {0: fond, 1: necrose, 2: oedeme, 4: tumeur_rehaussee}
-    regions: {WT: [1, 2, 4], TC: [1, 4], ET: [4]}
+    kind: brats                  # onco.data.brats : un dossier par cas, 4 séquences + segmentation
+    root: raw/brats2021          # cohorte 2021 au format BraTS 2023 GLI (1 251 cas, docs/donnees.md)
+    modality: MR                 # 4 canaux empilés dans l'ordre de MSD Brain : FLAIR, T1, T1 injecté, T2
+    # Labels BraTS 2023 ; un cas au format 2021 (rehaussement = 4) est renuméroté 4 → 3 au chargement.
+    labels: {0: fond, 1: necrose, 2: oedeme, 3: tumeur_rehaussee}
+    regions: {WT: [1, 2, 3], TC: [1, 3], ET: [3]}
+    test_externe: centre 18      # décision du 23/12 : split externe, fixé avec le split BraTS (T19g)

@@ -90,6 +90,7 @@ def test_notebook_runs_locally_and_resumes(tmp_path, monkeypatch):
                                     resources={"metadata": {"path": str(ROOT / "notebooks")}}).execute()
             summary = (out / "summary.json").read_text()
             assert f'"epochs_done": {expected}' in summary
+            assert (out / "eval" / "test" / "per_case.csv").is_file() == (expected == 2)  # test en fin de run
     finally:
         shutil.rmtree(out, ignore_errors=True)
 
@@ -109,9 +110,62 @@ def test_resume_with_more_epochs_follows_new_cosine(tmp_path, synthetic_config):
     assert [h["lr"] for h in s["history"][1:]] == pytest.approx(expected, abs=1e-9)
 
 
-def test_non_contiguous_labels_refused():
-    """BraTS (0, 1, 2, 4) : refus explicite plutôt qu'une erreur de one-hot dans MONAI."""
-    from onco.training.loop import dataset_files
+def test_infer_evaluates_test_split_and_resumes(tmp_path, synthetic_config):
+    """Inférence par fenêtre glissante sur le test synthétique, évaluée par onco.eval, temps et mémoire dans MLflow ;
+    un cas effacé (session coupée) est le seul refait."""
+    import mlflow
+    import pandas as pd
 
+    from onco.training.infer import infer
+
+    out = tmp_path / "exp"
+    conf = dict(synthetic_config, stop_after=None, train=dict(synthetic_config["train"], epochs=1))
+    s = run(conf, out_dir=out)
+    assert "ram_max_gb" in s["history"][0] and s["train_seconds_total"] > 0
+    res = infer(conf, out_dir=out)
+    assert list(res) == ["test"]  # pas de test_externe dans le jeu synthétique : ignoré
+    folder = out / "eval" / "test"
+    per_case = pd.read_csv(folder / "per_case.csv")
+    assert len(per_case) == res["test"]["cases"] == res["test"]["test_infer_cases"] > 0
+    assert {"sphere_dice", "sphere_hd95", "sphere_lesions", "sphere_fp", "calib_ece"} <= set(per_case.columns)
+    for name in ("lesions.csv", "summary.csv", "summary.json", "calibration.npz"):
+        assert (folder / name).is_file()
+    first = sorted((folder / "cases").glob("*.json"))[0]
+    first.unlink()
+    again = infer(conf, out_dir=out)
+    assert again["test"]["test_infer_cases"] == 1 and first.is_file()
+    pd.testing.assert_frame_equal(pd.read_csv(folder / "per_case.csv"), per_case)
+    mlflow.set_tracking_uri(f"sqlite:///{out / 'mlflow.db'}")
+    metrics = mlflow.get_run(s["mlflow_run_id"]).data.metrics
+    assert {"test_dice_sphere", "test_infer_seconds", "train_seconds_total", "ram_max_gb"} <= set(metrics)
+
+
+def test_brats_unet_config_builds_a_4_channel_model():
+    from onco.training.loop import build_model
+
+    conf = load_config("brats_unet")
+    assert conf["dataset"] == "brats2021" and conf["seeds"] == [0, 1, 2]
+    assert conf["infer"]["splits"] == ["test", "test_externe"]
+    model = build_model(conf, {"in_channels": 4, "out_channels": 4})
+    with torch.no_grad():
+        y = model(torch.zeros(1, 4, 32, 32, 32))
+    assert y.shape == (1, 4, 32, 32, 32)
+
+
+def test_non_contiguous_labels_refused(monkeypatch):
+    """Labels 0, 1, 2, 4 (BraTS 2021 brut) : refus explicite plutôt qu'une erreur de one-hot dans MONAI."""
+    from onco.training import loop
+
+    conf = {"datasets": {"x": {"kind": "brats", "root": "raw/x", "modality": "MR",
+                               "labels": {0: "fond", 1: "a", 2: "b", 4: "c"}}}}
+    monkeypatch.setattr(loop, "load_config", lambda name: conf)
     with pytest.raises(ValueError, match="non contigus"):
-        dataset_files({"dataset": "brats2021", "data": {}})
+        loop.dataset_files({"dataset": "x", "data": {}})
+
+
+def test_brats_config_has_contiguous_2023_labels():
+    conf = load_config("data")["datasets"]["brats2021"]
+    assert conf["kind"] == "brats"
+    assert {int(k): v for k, v in conf["labels"].items()} == {0: "fond", 1: "necrose", 2: "oedeme",
+                                                              3: "tumeur_rehaussee"}
+    assert conf["regions"] == {"WT": [1, 2, 3], "TC": [1, 3], "ET": [3]}

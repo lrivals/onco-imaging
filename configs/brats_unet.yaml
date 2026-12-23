@@ -1,0 +1,40 @@
+# P1 (docs/protocoles-experimentaux.md) : 3D U-Net MONAI sur BraTS, 4 canaux, 3 graines, Colab payant (décision 3).
+# Notebook : CONFIG = brats_unet, SEED = 0, 1 ou 2 ; le run s'appelle brats-unet-s<graine>.
+# Taille des patchs, epochs et temps sont des estimations à corriger après 2 epochs mesurés sur Colab
+# (temps par epoch et mémoire GPU maximale relevés dans MLflow : seconds, gpu_mem_max_gb).
+
+dataset: brats2021
+run: brats-unet             # + -s<graine> (notebook)
+seeds: [0, 1, 2]            # mêmes split et réglages ; les 3 modèles servent aussi d'ensemble pour P2
+stop_after: null
+
+model:
+  name: unet                # monai.networks.nets.UNet
+  channels: [32, 64, 128, 256, 320]
+  strides: [2, 2, 2, 2]
+  num_res_units: 2
+
+data:
+  patch: [128, 128, 128]
+  samples_per_volume: 2     # patchs par volume et par epoch (positifs / négatifs 1:1)
+  max_cases: null
+  num_workers: 2
+  split_file: null          # null : data/splits/brats2021.csv (T19g, centre 18 en test_externe)
+
+train:
+  epochs: 200               # estimation : 10 à 20 h GPU par graine (protocole P1), à corriger
+  batch_size: 1             # × samples_per_volume = 2 patchs par pas
+  lr: 0.0003
+  weight_decay: 0.00001
+  amp: true
+  val_every: 5              # le meilleur modèle se choisit sur la validation, jamais sur un test
+  seed: 0                   # remplacé par SEED
+
+infer:                      # onco.training.infer, après l'entraînement
+  splits: [test, test_externe]
+  checkpoint: best.pt
+  overlap: 0.5
+  sw_batch_size: 2
+  mode: gaussian
+  save_predictions: false   # true : cartes de labels NIfTI (RAS) pour scripts/evaluate.py
+  n_boot: 2000

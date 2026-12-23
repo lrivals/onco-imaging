@@ -2,7 +2,7 @@
 # Les valeurs par défaut font un essai local de quelques secondes sur le jeu synthétique ;
 # le notebook les remplace (DATASET, RUN, EPOCHS). Les vrais réglages viennent en phase 2.
 
-dataset: synthetic          # synthetic | msd_brain | msd_liver | lidc
+dataset: synthetic          # synthetic | msd_brain | msd_liver | lidc | brats2021
 run: gabarit-essai          # dossier de sortie : experiments/<run>/
 stop_after: null            # arrêter après n epochs dans cette session (essai de reprise)
 
@@ -27,3 +27,12 @@ train:
   amp: true                 # précision mixte, seulement sur GPU
   val_every: 1
   seed: 0
+
+infer:                      # onco.training.infer : test par fenêtre glissante, évalué par onco.eval
+  splits: [test, test_externe]
+  checkpoint: best.pt
+  overlap: 0.25
+  sw_batch_size: 2
+  mode: gaussian
+  save_predictions: false
+  n_boot: 200               # essai rapide ; 2 000 pour une mesure
