@@ -1,0 +1,17 @@
+% Schéma explicatif : la lecture LIDC en deux phases, puis le masque de consensus construit par le projet.
+\begin{tikzpicture}[node distance=4mm and 6mm,
+    rad/.style={draw, circle, fill=gray!12, minimum size=6mm, inner sep=0pt, font=\scriptsize}]
+  \foreach \i in {1,...,4} \node[rad] (r\i) at (0,{1.6-0.75*\i}) {R\i};
+  \node[bloc=blue!8, text width=31mm, right=8mm of r2.south east] (av) {lecture à l'aveugle\\[-1pt]{\scriptsize chacun seul, trois\\[-2pt] catégories de lésions}};
+  \node[bloc=blue!12, text width=33mm, right=of av] (dv) {lecture dévoilée\\[-1pt]{\scriptsize chacun voit les marques\\[-2pt] anonymes des autres\\[-2pt] et révise les siennes}};
+  \node[bloc=gray!10, text width=33mm, right=of dv] (xml) {fichier XML\\[-1pt]{\scriptsize contours par lecteur,\\[-2pt] pas de consensus forcé}};
+  \foreach \i in {1,...,4} \draw[thin] (r\i.east) -- (av.west);
+  \draw[fl] (av) -- (dv); \draw[fl] (dv) -- (xml);
+  % côté projet
+  \node[bloc=orange!15, text width=30mm, below=12mm of xml] (grp) {regroupement\\ par nodule\\[-1pt]{\scriptsize (pylidc)}};
+  \node[bloc=green!12, text width=40mm, left=of grp] (cons) {masque de consensus\\[-1pt]{\scriptsize voxel gardé si au moins la\\[-2pt] moitié des lecteurs du\\[-2pt] nodule l'ont tracé}};
+  \node[bloc=green!8, text width=36mm, left=of cons] (inst) {masque d'instances\\[-1pt]{\scriptsize un numéro par nodule,\\[-2pt] pour compter les lésions}};
+  \draw[fl] (xml) -- (grp); \draw[fl] (grp) -- (cons); \draw[fl] (cons) -- (inst);
+  \node[note, above=1mm of av, text width=60mm] {protocole de LIDC-IDRI \cite{armato2011}};
+  \node[note, below=1mm of cons, text width=70mm] {fait par le projet (\texttt{scripts/convert\_lidc.py})};
+\end{tikzpicture}

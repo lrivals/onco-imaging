@@ -153,6 +153,37 @@ def msd_partiel(ch: dict) -> None:
     plt.close(fig)
 
 
+def geometrie(df: pd.DataFrame) -> dict:
+    """Forme des volumes (nx × ny × nz), taille des voxels, orientation et nombre de canaux, sur tous les cas."""
+    return dict(formes=sorted(df["shape"].dropna().astype(str).unique().tolist()), nx=q(df["nx"]), ny=q(df["ny"]),
+                nz=q(df["nz"]), sx=q(df["sx"]), sz=q(df["sz"]),
+                orientations=sorted(df["axcodes"].dropna().astype(str).unique().tolist()),
+                canaux=sorted(int(c) for c in df["channels"].dropna().unique()))
+
+
+def brats_correspondance(ch: dict) -> None:
+    """Table de correspondance BraTS 2023 GLI ↔ éditions antérieures : centres d'origine et cas présents en 2017.
+    Seulement des comptes : ni identifiant de cas ni identifiant local ne sort de data/."""
+    tables = sorted((data_dir() / "raw" / "brats2021").glob("*Mapping*.xlsx"))
+    if not tables:
+        return
+    t = pd.read_excel(tables[0])
+    t = t[t["BraTS2021"].notna()]
+    site = next(c for c in t.columns if c.startswith("Site No"))
+    par_site = t[site].value_counts()
+    ch["brats_correspondance"] = dict(cas=int(len(t)), sites=int(par_site.size), site_max=int(par_site.max()),
+                                      site_min=int(par_site.min()), avec_2017=int(t["BraTS2017"].notna().sum()))
+
+
+def msd_index(ch: dict) -> None:
+    """dataset.json des tâches MSD : cas annotés et cas publiés sans label (imagesTs), tels que le jeu les déclare."""
+    for name, task in (("msd_brain", "Task01_BrainTumour"), ("msd_liver", "Task03_Liver")):
+        f = data_dir() / "raw" / "msd" / task / "dataset.json"
+        if f.is_file():
+            meta = json.loads(f.read_text())
+            ch.setdefault("msd_index", {})[name] = dict(annotes=int(meta["numTraining"]), sans_label=int(meta["numTest"]))
+
+
 def msd_complet(ch: dict, name: str, regions: list[str]) -> None:
     f = data_dir() / "stats" / f"{name}_cases.csv"
     if not f.is_file():
@@ -164,9 +195,13 @@ def msd_complet(ch: dict, name: str, regions: list[str]) -> None:
     df["split"] = df["split"].fillna("non découpé") if "split" in df else "non découpé"
     r = dict(cas=int(len(df)))
     for reg in regions:
-        r[reg] = dict(volume_ml=q(df[f"{reg}_ml"]), fraction=q(df[f"{reg}_fraction"]),
-                      lesions=q(df[f"{reg}_lesions"]) if f"{reg}_lesions" in df else {})
+        frac = pd.to_numeric(df[f"{reg}_fraction"], errors="coerce")
+        r[reg] = dict(volume_ml=q(df[f"{reg}_ml"]), fraction=q(frac),
+                      lesions=q(df[f"{reg}_lesions"]) if f"{reg}_lesions" in df else {},
+                      vides=int((pd.to_numeric(df[f"{reg}_ml"], errors="coerce") == 0).sum()),
+                      un_voxel_sur=q(1 / frac[frac > 0]))
     ch[name] = r
+    ch.setdefault("geometrie", {})[name] = geometrie(df)
     fig, axs = plt.subplots(1, len(regions), figsize=(2.1 * len(regions), 2.0), squeeze=False)
     for ax, reg in zip(axs[0], regions):
         hist_splits(ax, df, f"{reg}_ml", bins=25, log=True)
@@ -195,13 +230,60 @@ def write_tex(ch: dict) -> None:
     """docs/rapports/donnees/genere.tex : drapeaux (jeux disponibles), macros et tableaux tirés de chiffres.json."""
     out = ["% Généré par scripts/dataset_figures.py : ne pas modifier à la main.", ""]
     for key, flag in (("lidc", "lidc"), ("msd_brain_partiel", "msdpartiel"), ("msd_brain", "msdbrain"),
-                      ("msd_liver", "msdliver"), ("brats2021", "brats")):
+                      ("msd_liver", "msdliver"), ("brats2021", "brats"), ("brats_correspondance", "bratscorr")):
         out += [f"\\newif\\if{flag}", f"\\{flag}{'true' if key in ch else 'false'}"]
     rows = []
     for ds, sp in ch["splits"].items():
         rows.append(f"\\texttt{{{ds.replace('_', chr(92) + '_')}}} & " + " & ".join(
             f"{f(sp[s]['cas'])} / {f(sp[s]['patients'])}" for s in SPLITS) + " \\\\")
     out += ["", "\\newcommand{\\tableSplits}{%", *tabular("lrrr", "Jeu & Train (cas / patients) & Val & Test", rows), "}"]
+    # Patients par ensemble, un nombre par macro : \\splitMsdBrainVal, \\splitLidcTest, \\splitMsdLiverPatients…
+    for ds, sp in ch["splits"].items():
+        # brats2021 → Brats : pas de chiffre dans un nom de macro
+        nom = "".join(x.capitalize() for x in ds.split("_") if x).rstrip("0123456789")
+        out += [f"\\newcommand{{\\split{nom}{s.capitalize()}}}{{{f(sp[s]['patients'])}}}" for s in SPLITS]
+        out.append(f"\\newcommand{{\\split{nom}Patients}}{{{f(sum(sp[s]['patients'] for s in SPLITS))}}}")
+    fois = " $\\times$ "
+    for ds, nom in (("msd_brain", "MsdBrain"), ("msd_liver", "MsdLiver"), ("brats2021", "Brats")):
+        g = ch.get("geometrie", {}).get(ds)
+        if not g:
+            continue
+        forme = (", ".join(x.replace("x", fois) for x in g["formes"]) if len(g["formes"]) <= 2 else
+                 f"{f(g['nx']['min'])}{fois}{f(g['ny']['min'])}{fois}({f(g['nz']['min'])} à {f(g['nz']['max'])})"
+                 if g["nx"]["min"] == g["nx"]["max"] and g["ny"]["min"] == g["ny"]["max"] else "variable")
+        out += ["", f"\\newcommand{{\\geo{nom}Forme}}{{{forme}}}",
+                f"\\newcommand{{\\geo{nom}Orient}}{{{', '.join(g['orientations'])}}}",
+                f"\\newcommand{{\\geo{nom}Canaux}}{{{', '.join(map(str, g['canaux']))}}}",
+                f"\\newcommand{{\\geo{nom}Coupes}}{{{mq(g['nz'], 0)}}}",
+                f"\\newcommand{{\\geo{nom}PixelMin}}{{{f(g['sx']['min'], 2)}}}",
+                f"\\newcommand{{\\geo{nom}PixelMax}}{{{f(g['sx']['max'], 2)}}}",
+                f"\\newcommand{{\\geo{nom}EpaisseurMin}}{{{f(g['sz']['min'], 2)}}}",
+                f"\\newcommand{{\\geo{nom}EpaisseurMax}}{{{f(g['sz']['max'], 2)}}}"]
+    # Déséquilibre : cas sans la région, et « un voxel sur N » (médiane par cas, cas où la région existe)
+    for ds, nom, regs in (("msd_brain", "MsdBrain", ("WT", "TC", "ET")), ("msd_liver", "MsdLiver", ("tumeur",)),
+                          ("brats2021", "Brats", ("WT", "TC", "ET"))):
+        if ds not in ch:
+            continue
+        for reg in regs:
+            v = ch[ds].get(reg, {})
+            tag = reg.capitalize() if reg != reg.upper() else reg
+            if "vides" in v:
+                out.append(f"\\newcommand{{\\vide{nom}{tag}}}{{{f(v['vides'])}}}")
+            if v.get("un_voxel_sur"):
+                out.append(f"\\newcommand{{\\unSur{nom}{tag}}}{{{f(v['un_voxel_sur']['mediane'])}}}")
+    for ds, nom in (("msd_brain", "MsdBrain"), ("msd_liver", "MsdLiver")):
+        if ds in ch.get("msd_index", {}):
+            i = ch["msd_index"][ds]
+            out += [f"\\newcommand{{\\annotes{nom}}}{{{f(i['annotes'])}}}",
+                    f"\\newcommand{{\\sansLabel{nom}}}{{{f(i['sans_label'])}}}",
+                    f"\\newcommand{{\\publies{nom}}}{{{f(i['annotes'] + i['sans_label'])}}}"]
+    if "brats_correspondance" in ch:
+        c = ch["brats_correspondance"]
+        out += ["", f"\\newcommand{{\\bratsSites}}{{{f(c['sites'])}}}",
+                f"\\newcommand{{\\bratsSiteMax}}{{{f(c['site_max'])}}}",
+                f"\\newcommand{{\\bratsSiteMin}}{{{f(c['site_min'])}}}",
+                f"\\newcommand{{\\bratsSitePart}}{{{f(100 * c['site_max'] / c['cas'])}}}",
+                f"\\newcommand{{\\bratsAvecDeuxMilleDixSept}}{{{f(c['avec_2017'])}}}"]
     if "lidc" in ch:
         r = ch["lidc"]
         m = dict(lidcScans=f(r["scans"]), lidcPatients=f(r["patients"]), lidcNodules=f(r["nodules"]),
@@ -252,9 +334,11 @@ def main() -> int:
     msd_complet(ch, "msd_brain", ["WT", "TC", "ET"])
     msd_complet(ch, "msd_liver", ["foie_et_tumeur", "tumeur"])
     msd_complet(ch, "brats2021", ["WT", "TC", "ET"])
+    brats_correspondance(ch)
+    msd_index(ch)
     (OUT / "chiffres.json").write_text(json.dumps(ch, indent=1, ensure_ascii=False), encoding="utf-8")
     write_tex(json.loads(json.dumps(ch)))  # clés en texte, comme dans chiffres.json
-    print("jeux :", ", ".join(k for k in ch if k != "splits"))
+    print("jeux :", ", ".join(k for k in ch if k not in ("splits", "geometrie", "msd_index")))
     return 0
 
 

@@ -1,0 +1,28 @@
+% Schéma explicatif : d'où viennent les quatre jeux de la phase 1, et où un même patient peut se retrouver deux fois.
+\begin{tikzpicture}[node distance=4mm and 9mm,
+    src/.style={bloc=gray!10, text width=38mm, minimum height=9mm},
+    jeu/.style={bloc=blue!8, text width=36mm, minimum height=9mm},
+    mod/.style={note, text width=32mm, align=left, anchor=west}]
+  \node[src] (b17) {défis BraTS 2016--2017\\[-1pt]{\scriptsize IRM de plusieurs centres}};
+  \node[src, below=of b17] (b21) {BraTS 2021\\[-1pt]{\scriptsize cohorte élargie,\\[-2pt] reprend des cas 2017}};
+  \node[src, below=8mm of b21] (lits) {défi LiTS\\[-1pt]{\scriptsize CT abdominal, plusieurs centres}};
+  \node[src, below=of lits] (lidc) {LIDC-IDRI (TCIA)\\[-1pt]{\scriptsize CT thoracique}};
+  \node[jeu, right=24mm of b17] (msdb) {MSD Task01 BrainTumour\\[-1pt]{\scriptsize\texttt{msd\_brain}}};
+  \node[jeu, right=24mm of b21] (brats) {BraTS 2023 GLI\\[-1pt]{\scriptsize\texttt{brats2021} (mêmes cas)}};
+  \node[jeu, right=24mm of lits] (msdl) {MSD Task03 Liver\\[-1pt]{\scriptsize\texttt{msd\_liver}}};
+  \node[jeu, right=24mm of lidc] (lid) {LIDC-IDRI\\[-1pt]{\scriptsize\texttt{lidc}}};
+  \draw[fl] (b17) -- node[note, above=1pt, fill=white, inner sep=1pt] {sous-ensemble} (msdb);
+  \draw[fl] (b17) -- (b21);
+  \draw[fl] (b21) -- node[note, above=1pt, fill=white, inner sep=1pt] {labels renumérotés} (brats);
+  \draw[fl] (lits) -- node[note, above=1pt, fill=white, inner sep=1pt] {sous-ensemble} (msdl);
+  \draw[fl] (lidc) -- node[note, above=1pt, fill=white, inner sep=1pt] {DICOM, XML} (lid);
+  \draw[{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick, dashed, red!60!black]
+     (msdb.east) to[out=-20, in=20] node[note, right, text=red!55!black, text width=24mm, align=left]
+     {mêmes patients\\ possibles : risque de fuite} (brats.east);
+  \node[mod, right=25mm of msdb.east] {IRM, quatre séquences dans un NIfTI 4D};
+  \node[mod, right=25mm of brats.east] {IRM, un fichier par séquence};
+  \node[mod, right=25mm of msdl.east] {CT, un NIfTI par cas};
+  \node[mod, right=25mm of lid.east] {CT, converti en NIfTI par le projet};
+  \node[note, above=1mm of b17] {collection d'origine};
+  \node[note, above=1mm of msdb] {jeu utilisé ici};
+\end{tikzpicture}

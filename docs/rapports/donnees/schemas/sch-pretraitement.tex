@@ -1,0 +1,24 @@
+% Schéma explicatif : la chaîne de prétraitement telle que le code la fait, et ce qui reste prévu.
+\begin{tikzpicture}[node distance=4mm and 5mm,
+    etape/.style={bloc=#1, text width=25mm, minimum height=12mm, font=\scriptsize},
+    prevu/.style={draw, dashed, rounded corners=2pt, fill=yellow!10, font=\scriptsize, align=center, text width=33mm, minimum height=10mm}]
+  % en amont, une fois par jeu
+  \node[note, anchor=west, font=\scriptsize\bfseries\itshape] (t1) at (-1.4,1.25) {Une fois par jeu (scripts de préparation)};
+  \node[etape=gray!10] (dl) at (0,0) {téléchargement\\ contrôle MD5 et\\ nombre de cas};
+  \node[etape=gray!10, right=of dl] (conv) {LIDC seulement :\\ DICOM $\rightarrow$ NIfTI RAS\\ en HU, masque de\\ consensus};
+  \node[etape=gray!10, right=of conv] (split) {contrôle du\\ découpage fixé\\ (même liste de cas)};
+  \node[etape=gray!10, right=of split] (st) {statistiques\\ par cas\\ (ce rapport)};
+  \draw[fl] (dl) -- (conv); \draw[fl] (conv) -- (split); \draw[fl] (split) -- (st);
+  % à chaque lecture
+  \node[note, anchor=west, font=\scriptsize\bfseries\itshape] at (-1.4,-1.35) {À chaque lecture d'un cas (gabarit d'entraînement)};
+  \node[etape=blue!8] (lec) at (0,-2.6) {lecture NIfTI\\ canal en tête};
+  \node[etape=blue!8, right=of lec] (ori) {orientation\\ RAS};
+  \node[etape=blue!8, right=of ori] (int) {intensités :\\ CT, fenêtre HU\\ $\rightarrow [0,1]$ ;\\ IRM, centrage-réduction\\ par séquence};
+  \node[etape=blue!8, right=of int] (pat) {train : patchs\\ lésion ou fond,\\ un sur deux,\\ retournement ;\\ val : volume entier};
+  \draw[fl] (lec) -- (ori); \draw[fl] (ori) -- (int); \draw[fl] (int) -- (pat);
+  % prévu
+  \node[note, anchor=west, font=\scriptsize\bfseries\itshape] at (-1.4,-4.05) {Prévu, pas encore codé};
+  \node[prevu] (rs) at (0.5,-5.05) {rééchantillonnage\\ à un pas commun (T20)};
+  \node[prevu, right=of rs] (bt) {BraTS : quatre fichiers\\ $\rightarrow$ quatre canaux,\\ labels contigus};
+  \node[prevu, right=of bt] (rg) {Dice sur les régions\\ WT, TC, ET\\ (et non sur les labels)};
+\end{tikzpicture}
