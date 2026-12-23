@@ -23,11 +23,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from onco.paths import ROOT, SPLITS_DIR, data_dir  # noqa: E402
+from onco.data.lidc import CONSENSUS  # noqa: E402
+from onco.paths import ROOT, SPLITS_DIR, data_dir, load_config  # noqa: E402
 
 OUT = ROOT / "docs" / "rapports" / "donnees"
 FIG = OUT / "figures"
 SPLITS = ("train", "val", "test")
+PETIT_MM = 6  # nodule « petit » : diamètre sous ce seuil (pointillé de la figure, première classe du tableau)
 # Palette de référence (mode clair) : trois premiers emplacements, validés ensemble ; un découpage = une couleur.
 COUL = {"train": "#257de0", "val": "#f47230", "test": "#00b894", "non découpé": "#9c9c9c"}
 TEXTE, TEXTE2, GRILLE = "#191919", "#666666", "#e0e0e0"
@@ -65,6 +67,7 @@ def splits_summary() -> dict:
         df = pd.read_csv(f)
         out[f.stem] = {s: dict(cas=int((df["split"] == s).sum()), patients=int(df.loc[df["split"] == s, "patient_id"].nunique()))
                        for s in SPLITS}
+        out[f.stem]["patients_plusieurs_cas"] = int((df.groupby("patient_id")["case_id"].nunique() > 1).sum())
     return out
 
 
@@ -83,8 +86,8 @@ def lidc(ch: dict) -> None:
              lecteurs={int(k): int(v) for k, v in nod["n_readers"].value_counts().sort_index().items()},
              malignite_classes=dict(benin=int((nod["malignancy"] <= 2).sum()), indetermine=int((nod["malignancy"] == 3).sum()),
                                     suspect=int((nod["malignancy"] >= 4).sum())),
-             diametre_classes={str(k): int(v) for k, v in pd.cut(nod["diameter_mm"], [0, 6, 10, 20, 30, 100],
-                                                                  labels=["<6", "6-10", "10-20", "20-30", ">=30"]).value_counts().sort_index().items()},
+             diametre_classes={str(k): int(v) for k, v in pd.cut(nod["diameter_mm"], [0, PETIT_MM, 10, 20, 30, 100],
+                                                                  labels=["<6", f"{PETIT_MM}-10", "10-20", "20-30", ">=30"]).value_counts().sort_index().items()},
              converties=int(cases["nx"].notna().sum()) if "nx" in cases else 0)
     if "nodule_fraction" in cases:
         r["fraction_nodule"] = q(cases["nodule_fraction"])
@@ -110,8 +113,8 @@ def lidc(ch: dict) -> None:
     hist_splits(axs[0], nod, "diameter_mm", bins=np.arange(2, 52, 2))
     axs[0].set_xlabel("diamètre du nodule (mm)")
     axs[0].set_ylabel("densité")
-    axs[0].axvline(6, color=TEXTE2, lw=0.8, ls="--")
-    axs[0].text(6.8, axs[0].get_ylim()[1] * 0.9, "6 mm", color=TEXTE2, fontsize=6.5)
+    axs[0].axvline(PETIT_MM, color=TEXTE2, lw=0.8, ls="--")
+    axs[0].text(PETIT_MM + 0.8, axs[0].get_ylim()[1] * 0.9, f"{PETIT_MM} mm", color=TEXTE2, fontsize=6.5)
     for i, s in enumerate(SPLITS):
         m = nod.loc[nod["split"] == s, "malignancy"].round().clip(1, 5)
         part = m.value_counts(normalize=True).reindex([1, 2, 3, 4, 5], fill_value=0)
@@ -153,6 +156,59 @@ def msd_partiel(ch: dict) -> None:
     plt.close(fig)
 
 
+def geometrie(df: pd.DataFrame) -> dict:
+    """Forme des volumes (nx × ny × nz), taille des voxels, orientation et nombre de canaux, sur tous les cas."""
+    return dict(formes=sorted(df["shape"].dropna().astype(str).unique().tolist()), nx=q(df["nx"]), ny=q(df["ny"]),
+                nz=q(df["nz"]), sx=q(df["sx"]), sz=q(df["sz"]),
+                orientations=sorted(df["axcodes"].dropna().astype(str).unique().tolist()),
+                canaux=sorted(int(c) for c in df["channels"].dropna().unique()))
+
+
+def brats_correspondance(ch: dict) -> None:
+    """Table de correspondance BraTS 2023 GLI ↔ éditions antérieures : centres d'origine et cas présents en 2017.
+    Seulement des comptes : ni identifiant de cas ni identifiant local ne sort de data/."""
+    tables = sorted((data_dir() / "raw" / "brats2021").glob("*Mapping*.xlsx"))
+    if not tables:
+        return
+    t = pd.read_excel(tables[0])
+    t = t[t["BraTS2021"].notna()]
+    site = next(c for c in t.columns if c.startswith("Site No"))
+    par_site = t[site].value_counts()
+    ch["brats_correspondance"] = dict(cas=int(len(t)), sites=int(par_site.size), site_max=int(par_site.max()),
+                                      site_min=int(par_site.min()), avec_2017=int(t["BraTS2017"].notna().sum()))
+    c = ch["brats_correspondance"]
+    cohorte = next((col for col in t.columns if col.startswith("Cohort")), None)
+    if cohorte:
+        c["cohortes"] = {str(k): int(v) for k, v in t[cohorte].value_counts().items()}
+    # Centres : numéros anonymes de la table (pas d'identifiant de cas). Sert à un test externe par centre laissé de côté.
+    c["cas_par_site"] = {str(int(k)): int(v) for k, v in par_site.items()}
+    # Cas déjà présents dans une édition antérieure (2017 à 2020), par centre : un centre à 0 n'a aucun cas commun
+    # avec MSD Task01 (tiré de BraTS 2016-2017), donc il peut tester sans fuite un modèle entraîné sur MSD.
+    anciennes = [col for col in ("BraTS2017", "BraTS2018", "BraTS2019", "BraTS2020") if col in t.columns]
+    if anciennes:
+        avant = t[anciennes].notna().any(axis=1)
+        c["cas_anterieurs_par_site"] = {str(int(k)): int(v) for k, v in avant.groupby(t[site]).sum().items()}
+    # Tumeur par groupe de centres (deux plus gros centres, puis le reste), pour juger d'un décalage entre centres.
+    f = data_dir() / "stats" / "brats2021_cases.csv"
+    if f.is_file():
+        df = pd.read_csv(f).merge(t[["BraTS2023", site]], left_on="case_id", right_on="BraTS2023", how="inner")
+        grands = [int(k) for k in par_site.index[:2]]
+        df["groupe"] = df[site].map(lambda s: f"site {int(s)}" if int(s) in grands else "autres sites")
+        c["par_groupe_de_sites"] = {
+            g: dict(cas=int(len(d)), **{f"{r}_ml": q(d[f"{r}_ml"]) for r in ("WT", "TC", "ET")},
+                    ET_absent=int((d["ET_ml"] == 0).sum()))
+            for g, d in df.groupby("groupe")}
+
+
+def msd_index(ch: dict) -> None:
+    """dataset.json des tâches MSD : cas annotés et cas publiés sans label (imagesTs), tels que le jeu les déclare."""
+    for name, task in (("msd_brain", "Task01_BrainTumour"), ("msd_liver", "Task03_Liver")):
+        f = data_dir() / "raw" / "msd" / task / "dataset.json"
+        if f.is_file():
+            meta = json.loads(f.read_text())
+            ch.setdefault("msd_index", {})[name] = dict(annotes=int(meta["numTraining"]), sans_label=int(meta["numTest"]))
+
+
 def msd_complet(ch: dict, name: str, regions: list[str]) -> None:
     f = data_dir() / "stats" / f"{name}_cases.csv"
     if not f.is_file():
@@ -164,13 +220,17 @@ def msd_complet(ch: dict, name: str, regions: list[str]) -> None:
     df["split"] = df["split"].fillna("non découpé") if "split" in df else "non découpé"
     r = dict(cas=int(len(df)))
     for reg in regions:
-        r[reg] = dict(volume_ml=q(df[f"{reg}_ml"]), fraction=q(df[f"{reg}_fraction"]),
-                      lesions=q(df[f"{reg}_lesions"]) if f"{reg}_lesions" in df else {})
+        frac = pd.to_numeric(df[f"{reg}_fraction"], errors="coerce")
+        r[reg] = dict(volume_ml=q(df[f"{reg}_ml"]), fraction=q(frac),
+                      lesions=q(df[f"{reg}_lesions"]) if f"{reg}_lesions" in df else {},
+                      vides=int((pd.to_numeric(df[f"{reg}_ml"], errors="coerce") == 0).sum()),
+                      un_voxel_sur=q(1 / frac[frac > 0]))
     ch[name] = r
+    ch.setdefault("geometrie", {})[name] = geometrie(df)
     fig, axs = plt.subplots(1, len(regions), figsize=(2.1 * len(regions), 2.0), squeeze=False)
     for ax, reg in zip(axs[0], regions):
         hist_splits(ax, df, f"{reg}_ml", bins=25, log=True)
-        ax.set_xlabel(f"{reg} : log10 volume (mL)")
+        ax.set_xlabel(f"{reg.replace('_', ' ')}\nlog10 volume (mL)")  # deux lignes : libellés voisins sans chevauchement
     axs[0][0].set_ylabel("densité")
     axs[0][0].legend(fontsize=6.5)
     fig.savefig(FIG / f"{name}_volumes.pdf")
@@ -195,13 +255,64 @@ def write_tex(ch: dict) -> None:
     """docs/rapports/donnees/genere.tex : drapeaux (jeux disponibles), macros et tableaux tirés de chiffres.json."""
     out = ["% Généré par scripts/dataset_figures.py : ne pas modifier à la main.", ""]
     for key, flag in (("lidc", "lidc"), ("msd_brain_partiel", "msdpartiel"), ("msd_brain", "msdbrain"),
-                      ("msd_liver", "msdliver"), ("brats2021", "brats")):
+                      ("msd_liver", "msdliver"), ("brats2021", "brats"), ("brats_correspondance", "bratscorr")):
         out += [f"\\newif\\if{flag}", f"\\{flag}{'true' if key in ch else 'false'}"]
     rows = []
     for ds, sp in ch["splits"].items():
         rows.append(f"\\texttt{{{ds.replace('_', chr(92) + '_')}}} & " + " & ".join(
             f"{f(sp[s]['cas'])} / {f(sp[s]['patients'])}" for s in SPLITS) + " \\\\")
     out += ["", "\\newcommand{\\tableSplits}{%", *tabular("lrrr", "Jeu & Train (cas / patients) & Val & Test", rows), "}"]
+    # Patients par ensemble, un nombre par macro : \\splitMsdBrainVal, \\splitLidcTest, \\splitMsdLiverPatients…
+    for ds, sp in ch["splits"].items():
+        # brats2021 → Brats : pas de chiffre dans un nom de macro
+        nom = "".join(x.capitalize() for x in ds.split("_") if x).rstrip("0123456789")
+        out += [f"\\newcommand{{\\split{nom}{s.capitalize()}}}{{{f(sp[s]['patients'])}}}" for s in SPLITS]
+        out.append(f"\\newcommand{{\\split{nom}Patients}}{{{f(sum(sp[s]['patients'] for s in SPLITS))}}}")
+        out.append(f"\\newcommand{{\\split{nom}PatientsPlusieursCas}}{{{f(sp.get('patients_plusieurs_cas', 0))}}}")
+    ratios = load_config("data")["splits"]["ratios"]
+    out += [f"\\newcommand{{\\splitProportions}}{{{'/'.join(f(100 * ratios[s]) for s in SPLITS)}}}",
+            f"\\newcommand{{\\lidcConsensus}}{{{f(100 * CONSENSUS)}}}"]
+    fois = " $\\times$ "
+    for ds, nom in (("msd_brain", "MsdBrain"), ("msd_liver", "MsdLiver"), ("brats2021", "Brats")):
+        g = ch.get("geometrie", {}).get(ds)
+        if not g:
+            continue
+        forme = (", ".join(x.replace("x", fois) for x in g["formes"]) if len(g["formes"]) <= 2 else
+                 f"{f(g['nx']['min'])}{fois}{f(g['ny']['min'])}{fois}({f(g['nz']['min'])} à {f(g['nz']['max'])})"
+                 if g["nx"]["min"] == g["nx"]["max"] and g["ny"]["min"] == g["ny"]["max"] else "variable")
+        out += ["", f"\\newcommand{{\\geo{nom}Forme}}{{{forme}}}",
+                f"\\newcommand{{\\geo{nom}Orient}}{{{', '.join(g['orientations'])}}}",
+                f"\\newcommand{{\\geo{nom}Canaux}}{{{', '.join(map(str, g['canaux']))}}}",
+                f"\\newcommand{{\\geo{nom}Coupes}}{{{mq(g['nz'], 0)}}}",
+                f"\\newcommand{{\\geo{nom}PixelMin}}{{{f(g['sx']['min'], 2)}}}",
+                f"\\newcommand{{\\geo{nom}PixelMax}}{{{f(g['sx']['max'], 2)}}}",
+                f"\\newcommand{{\\geo{nom}EpaisseurMin}}{{{f(g['sz']['min'], 2)}}}",
+                f"\\newcommand{{\\geo{nom}EpaisseurMax}}{{{f(g['sz']['max'], 2)}}}"]
+    # Déséquilibre : cas sans la région, et « un voxel sur N » (médiane par cas, cas où la région existe)
+    for ds, nom, regs in (("msd_brain", "MsdBrain", ("WT", "TC", "ET")), ("msd_liver", "MsdLiver", ("tumeur",)),
+                          ("brats2021", "Brats", ("WT", "TC", "ET"))):
+        if ds not in ch:
+            continue
+        for reg in regs:
+            v = ch[ds].get(reg, {})
+            tag = reg.capitalize() if reg != reg.upper() else reg
+            if "vides" in v:
+                out.append(f"\\newcommand{{\\vide{nom}{tag}}}{{{f(v['vides'])}}}")
+            if v.get("un_voxel_sur"):
+                out.append(f"\\newcommand{{\\unSur{nom}{tag}}}{{{f(v['un_voxel_sur']['mediane'])}}}")
+    for ds, nom in (("msd_brain", "MsdBrain"), ("msd_liver", "MsdLiver")):
+        if ds in ch.get("msd_index", {}):
+            i = ch["msd_index"][ds]
+            out += [f"\\newcommand{{\\annotes{nom}}}{{{f(i['annotes'])}}}",
+                    f"\\newcommand{{\\sansLabel{nom}}}{{{f(i['sans_label'])}}}",
+                    f"\\newcommand{{\\publies{nom}}}{{{f(i['annotes'] + i['sans_label'])}}}"]
+    if "brats_correspondance" in ch:
+        c = ch["brats_correspondance"]
+        out += ["", f"\\newcommand{{\\bratsSites}}{{{f(c['sites'])}}}",
+                f"\\newcommand{{\\bratsSiteMax}}{{{f(c['site_max'])}}}",
+                f"\\newcommand{{\\bratsSiteMin}}{{{f(c['site_min'])}}}",
+                f"\\newcommand{{\\bratsSitePart}}{{{f(100 * c['site_max'] / c['cas'])}}}",
+                f"\\newcommand{{\\bratsAvecDeuxMilleDixSept}}{{{f(c['avec_2017'])}}}"]
     if "lidc" in ch:
         r = ch["lidc"]
         m = dict(lidcScans=f(r["scans"]), lidcPatients=f(r["patients"]), lidcNodules=f(r["nodules"]),
@@ -210,7 +321,8 @@ def write_tex(ch: dict) -> None:
                  lidcBenin=f(r["malignite_classes"]["benin"]), lidcIndet=f(r["malignite_classes"]["indetermine"]),
                  lidcSuspect=f(r["malignite_classes"]["suspect"]), lidcUnLecteur=f(r["lecteurs"].get("1", 0)),
                  lidcQuatre=f(sum(v for k, v in r["lecteurs"].items() if int(k) >= 4)),
-                 lidcConverties=f(r["converties"]), lidcDiamMed=f(r["diametre"]["mediane"], 1))
+                 lidcConverties=f(r["converties"]), lidcSeuilPetit=f(PETIT_MM), lidcDiamMed=f(r["diametre"]["mediane"], 1),
+                 geoLidcEpaisseurMin=f(r["epaisseur"]["min"], 1), geoLidcEpaisseurMax=f(r["epaisseur"]["max"], 1))
         out += ["", *[f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in m.items()]]
         rows = [f"épaisseur de coupe (mm) & {mq(r['epaisseur'], 2)} & {f(r['epaisseur']['min'], 2)} -- {f(r['epaisseur']['max'], 1)} \\\\",
                 f"pixel (mm) & {mq(r['pixel'], 2)} & {f(r['pixel']['min'], 2)} -- {f(r['pixel']['max'], 2)} \\\\",
@@ -220,7 +332,7 @@ def write_tex(ch: dict) -> None:
                 f"volume d'un nodule (mm³) & {mq(r['volume'], 0)} & {f(r['volume']['min'])} -- {f(r['volume']['max'])} \\\\",
                 f"malignité médiane (1 à 5) & {mq(r['malignite'], 1)} & {f(r['malignite']['min'])} -- {f(r['malignite']['max'])} \\\\"]
         out += ["\\newcommand{\\tableLidc}{%", *tabular("lll", "Variable & médiane [Q1 ; Q3] & min -- max", rows), "}"]
-        bornes = {"<6": "$<$ 6", "6-10": "6 -- 10", "10-20": "10 -- 20", "20-30": "20 -- 30", ">=30": "$\\geq$ 30"}
+        bornes = {"<6": f"$<$ {PETIT_MM}", f"{PETIT_MM}-10": f"{PETIT_MM} -- 10", "10-20": "10 -- 20", "20-30": "20 -- 30", ">=30": "$\\geq$ 30"}
         rows = [f"{bornes.get(k, k)} & {f(v)} & {f(100 * v / r['nodules'], 1)} \\\\" for k, v in r["diametre_classes"].items()]
         out += ["\\newcommand{\\tableLidcDiam}{%", *tabular("lrr", "Diamètre (mm) & Nodules & \\%", rows), "}"]
     if "msd_brain_partiel" in ch:
@@ -252,9 +364,11 @@ def main() -> int:
     msd_complet(ch, "msd_brain", ["WT", "TC", "ET"])
     msd_complet(ch, "msd_liver", ["foie_et_tumeur", "tumeur"])
     msd_complet(ch, "brats2021", ["WT", "TC", "ET"])
+    brats_correspondance(ch)
+    msd_index(ch)
     (OUT / "chiffres.json").write_text(json.dumps(ch, indent=1, ensure_ascii=False), encoding="utf-8")
     write_tex(json.loads(json.dumps(ch)))  # clés en texte, comme dans chiffres.json
-    print("jeux :", ", ".join(k for k in ch if k != "splits"))
+    print("jeux :", ", ".join(k for k in ch if k not in ("splits", "geometrie", "msd_index")))
     return 0
 
 

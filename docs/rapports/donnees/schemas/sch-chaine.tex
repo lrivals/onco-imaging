@@ -1,0 +1,18 @@
+% Schéma explicatif : la chaîne données -> découpage -> prétraitement -> modèle -> évaluation, et les sections qui en traitent.
+\begin{tikzpicture}[node distance=5mm and 6.5mm]
+  \node[bloc=gray!10, text width=24mm] (don) {Jeux publics\\[-1pt]{\scriptsize images IRM ou CT\\[-2pt] et masques annotés}};
+  \node[bloc=blue!8, text width=23mm, right=of don] (dec) {Découpage\\[-1pt]{\scriptsize par patient :\\[-2pt] train, val, test}};
+  \node[bloc=blue!8, text width=23mm, right=of dec] (pre) {Prétraitement\\[-1pt]{\scriptsize orientation, intensités,\\[-2pt] patchs}};
+  \node[bloc=orange!15, text width=22mm, right=of pre] (mod) {Modèle 3D\\[-1pt]{\scriptsize U-Net du gabarit,\\[-2pt] puis E1 à E4}};
+  \node[bloc=green!12, text width=24mm, right=of mod] (eva) {Évaluation\\[-1pt]{\scriptsize Dice par région,\\[-2pt] sensibilité par lésion}};
+  \draw[fl] (don) -- (dec); \draw[fl] (dec) -- (pre); \draw[fl] (pre) -- (mod); \draw[fl] (mod) -- (eva);
+  % l'ensemble de test ne sert qu'à la fin
+  \draw[fl, dashed, green!40!black] (dec.south) to[out=-35, in=-145]
+     node[note, below, text width=70mm] {l'ensemble de test ne sert qu'ici, une seule fois} (eva.south);
+  % renvois aux sections
+  \node[note, above=2mm of don, text width=26mm] {§\ref{sec:jeux}, puis §\ref{sec:lidc} à §\ref{sec:brats}};
+  \node[note, above=2mm of dec] {§\ref{sec:decoupage}};
+  \node[note, above=2mm of pre] {§\ref{sec:pretraitement}};
+  \node[note, above=2mm of mod, text width=24mm] {§\ref{sec:evaluation}};
+  \node[note, above=2mm of eva, text width=26mm] {§\ref{sec:evaluation}\\[-1pt] calibration : prévue};
+\end{tikzpicture}

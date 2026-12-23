@@ -1,0 +1,28 @@
+% Schéma explicatif : le découpage par patient, l'usage de chaque ensemble, et ce qui n'est pas encore codé.
+\begin{tikzpicture}[font=\small,
+    cas/.style={draw, fill=white, minimum size=2.6mm, inner sep=0pt},
+    pat/.style={draw, rounded corners=2pt, fill=gray!8, inner sep=2pt}]
+  \node[note, anchor=west] at (-0.1,1.25) {\textbf{1.} un cadre = un patient ; un carré = un cas (un scanner, une IRM, une date)};
+  % patients, placés au-dessus de l'ensemble où le tirage les envoie
+  \foreach \x/\n/\nom in {0.6/1/a, 2.2/1/b, 3.8/2/c, 5.6/1/d, 7.3/3/e, 10.6/2/f, 12.6/1/g} {
+    \foreach \k in {1,...,\n} \node[cas] (c\nom\k) at ({\x+(\k-1)*0.36},0.55) {};
+    \node[pat, fit=(c\nom1)(c\nom\n)] (p\nom) {};
+    \draw[fl, thin, gray] (p\nom.south) -- (p\nom.south |- 0,-0.4);
+  }
+  % les trois ensembles
+  \draw[fill=blue!12] (0,-1.1) rectangle (9.8,-0.4) node[midway] {train : ajuster les poids};
+  \draw[fill=orange!15] (9.8,-1.1) rectangle (11.9,-0.4) node[midway] {val};
+  \draw[fill=green!12] (11.9,-1.1) rectangle (14.0,-0.4) node[midway] {test};
+  \node[note, anchor=north west, text width=95mm, align=left] at (-0.1,-1.2)
+     {\textbf{2.} chaque patient tombe en entier dans un seul ensemble, tiré avec une graine fixe ; pour LIDC, le
+      tirage se fait à part chez les patients avec et sans nodule};
+  \node[note, anchor=north, text width=20mm] at (10.85,-1.2) {choisir le\\ checkpoint (Dice)};
+  \node[note, anchor=north, text width=20mm] at (12.95,-1.2) {mesure finale,\\ une seule fois};
+  % ce qui n'est pas codé
+  \node[draw, dashed, rounded corners=2pt, fill=yellow!10, font=\scriptsize, text width=60mm, align=left, anchor=north west]
+     at (0,-2.75) {\textbf{Prévu, pas codé} : un ensemble de calibration (T52) ; il ne doit avoir servi ni à
+     l'entraînement ni au choix du checkpoint.};
+  \node[draw, dashed, rounded corners=2pt, fill=red!6, font=\scriptsize, text width=62mm, align=left, anchor=north east]
+     at (14.0,-2.75) {\textbf{Entre jeux} : un patient présent dans MSD Brain et dans BraTS doit tomber dans le même
+     ensemble des deux côtés (contrôle écrit, table à établir, T19g).};
+\end{tikzpicture}

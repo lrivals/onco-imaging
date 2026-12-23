@@ -1,0 +1,37 @@
+% Schéma explicatif : la forme d'un échantillon tel qu'il entre dans le modèle (image, masque, patch, sortie).
+\begin{tikzpicture}[font=\small,
+    cube/.pic={\fill[#1!20] (0,0) rectangle (1.2,1.2);
+               \fill[#1!40] (1.2,0) -- (1.6,0.4) -- (1.6,1.6) -- (1.2,1.2) -- cycle;
+               \fill[#1!10] (0,1.2) -- (0.4,1.6) -- (1.6,1.6) -- (1.2,1.2) -- cycle;
+               \draw (0,0) rectangle (1.2,1.2) (1.2,0) -- (1.6,0.4) -- (1.6,1.6) -- (0.4,1.6) -- (0,1.2) (1.2,1.2) -- (1.6,1.6);},
+    titre/.style={font=\small, align=center, anchor=north},
+    expl/.style={note, anchor=north, text width=34mm}]
+  % image : un cube par canal
+  \foreach \x/\y/\nom in {0/1.15/FLAIR, 1.25/1.15/T1w, 0/0/T1gd, 1.25/0/T2w}
+    { \pic[scale=0.65] at (\x,\y) {cube=blue};
+      \node[font=\tiny] at ({\x+0.39},{\y+0.39}) {\nom}; }
+  \node[titre] (ti) at (1.1,-0.2) {image\\ $C \times X \times Y \times Z$};
+  \node[expl] at (ti.south) {$C$ canaux : les séquences\\ IRM (MSD Brain),\\ un seul en CT};
+  % masque
+  \pic at (4.0,0.1) {cube=gray};
+  \fill[orange!60] (4.6,0.7) ellipse (0.42 and 0.32);
+  \fill[red!55] (4.62,0.7) ellipse (0.22 and 0.17);
+  \fill[yellow!80!black] (4.64,0.7) ellipse (0.08 and 0.07);
+  \node[titre] (tm) at (4.8,-0.2) {masque\\ $1 \times X \times Y \times Z$};
+  \node[expl] at (tm.south) {un entier par voxel,\\ de $0$ (fond) à $K-1$};
+  % patch
+  \draw[dashed] (7.8,0.1) rectangle (9.2,1.5);
+  \draw[thick, blue!60!black, fill=blue!10] (8.15,0.45) rectangle (8.85,1.15);
+  \fill[red!55] (8.5,0.8) circle (0.12);
+  \node[titre] (tp) at (8.5,-0.2) {patch tiré\\ dans le volume};
+  \node[expl] at (tp.south) {centré une fois sur deux\\ sur un voxel de lésion};
+  % réseau et sortie
+  \node[bloc=orange!15, text width=17mm] (net) at (12.3,1.45) {U-Net 3D};
+  \node[bloc=green!12, text width=36mm, below=4mm of net] (out) {$K \times$ patch\\[-1pt]{\scriptsize une probabilité par classe\\ et par voxel}};
+  \draw[fl] (net) -- (out);
+  \node[expl, text width=40mm] at ([yshift=-1mm]out.south) {perte Dice + entropie croisée,\\ masque mis en $K$ canaux};
+  % flèches
+  \draw[fl] (2.45,0.8) -- (3.85,0.8);
+  \draw[fl] (5.75,0.8) -- (7.65,0.8);
+  \draw[fl] (9.35,0.8) -- (net.west);
+\end{tikzpicture}
