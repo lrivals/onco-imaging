@@ -22,8 +22,8 @@ import pandas as pd
 import torch
 import yaml
 
-from onco.data import lidc
-from onco.data.splits import load_split
+from onco.data import brats, lidc
+from onco.data.splits import EXTERNAL, KNOWN_SPLITS, load_split
 from onco.paths import ROOT, SPLITS_DIR, data_dir, load_config
 from onco.training.checkpoint import BEST, LAST, config_differences, load_checkpoint, save_checkpoint
 from onco.training.synthetic import make_synthetic
@@ -32,25 +32,43 @@ EXPERIMENTS = ROOT / "experiments"
 
 
 def dataset_files(config: dict) -> tuple[dict[str, list[dict]], dict]:
-    """Listes {image, label, case_id} par split, et la description du jeu (canaux, classes)."""
+    """Listes {image, label, case_id} par split, et la description du jeu (canaux, classes, régions).
+
+    `image` est un chemin, ou une liste de chemins (BraTS : une séquence par canal, empilées au
+    chargement). Le split vient de data/splits/<jeu>.csv, ou de `data.split_file` (essai local
+    avant que le split du jeu soit fixé). Le split `test_externe` n'apparaît que s'il existe."""
     name = config["dataset"]
+    index = None  # BraTS : chemins par cas (onco.data.brats.find_cases)
     if name == "synthetic":
         root = data_dir() / "synthetic"
         split = load_split(make_synthetic(root))
         img_dir, lab_dir = root / "images", root / "labels"
-        info = {"modality": "synthetic", "in_channels": 1, "labels": {0: "fond", 1: "sphere"}}
+        info = {"modality": "synthetic", "in_channels": 1, "labels": {0: "fond", 1: "sphere"},
+                "regions": {"sphere": [1]}}
     else:
         conf = load_config("data")["datasets"][name]
         values = sorted(int(k) for k in conf["labels"])
         if values != list(range(len(values))):  # one-hot sur len(labels) classes
             raise ValueError(f"{name} : labels {values} non contigus ; les renuméroter 0..{len(values) - 1} "
-                             "avant l'entraînement (BraTS : 4 → 3)")
+                             "avant l'entraînement")
         root = data_dir() / conf["root"]
-        split = load_split(SPLITS_DIR / f"{name}.csv")
+        split_path = Path(config["data"].get("split_file") or SPLITS_DIR / f"{name}.csv")
+        if not split_path.is_file():
+            raise FileNotFoundError(f"{name} : split {split_path} absent (BraTS : T19g) ; "
+                                    "data.split_file pour un essai sur un split provisoire")
+        split = load_split(split_path)
         sub = ("imagesTr", "labelsTr") if conf["kind"] == "msd" else ("images", "labels")
         img_dir, lab_dir = root / sub[0], root / sub[1]
         info = {"modality": conf["modality"], "in_channels": 4 if name == "msd_brain" else 1,
-                "labels": conf["labels"]}
+                "labels": conf["labels"], "regions": conf.get("regions", {})}
+        if conf["kind"] == "brats":  # un dossier par cas, 4 séquences empilées en 4 canaux
+            index = brats.find_cases(root).set_index("case_id")
+            unknown = sorted(set(split["case_id"]) - set(index.index))
+            if unknown:
+                raise FileNotFoundError(f"{name} : {len(unknown)} cas du split absents de {root} (ex. {unknown[0]})")
+            info["in_channels"] = len(brats.CHANNELS)
+            if (index["version"] == "2021").any():
+                info["label_map"] = brats.LABEL_MAP_2021
         if conf["kind"] == "lidc":  # masques non placés : labels vides, à ne pas prendre pour des négatifs
             excluded = lidc.excluded_cases(root)
             if excluded:
@@ -58,13 +76,21 @@ def dataset_files(config: dict) -> tuple[dict[str, list[dict]], dict]:
                       f"{next(iter(excluded.items()))}", flush=True)
                 split = split[~split["case_id"].isin(excluded)]
     files = {}
-    for s in ("train", "val", "test"):
+    for s in KNOWN_SPLITS:
         cases = split.loc[split["split"] == s, "case_id"].tolist()
+        if s == EXTERNAL and not cases:
+            continue
         if config["data"].get("max_cases"):
             cases = cases[: config["data"]["max_cases"]]
-        files[s] = [{"image": str(img_dir / f"{c}.nii.gz"), "label": str(lab_dir / f"{c}.nii.gz"),
-                     "case_id": c} for c in cases]
-    missing = [f["image"] for fs in files.values() for f in fs if not Path(f["image"]).is_file()]
+        if index is not None:
+            files[s] = [{"image": index.at[c, "image"], "label": index.at[c, "label"], "case_id": c}
+                        for c in cases]
+        else:
+            files[s] = [{"image": str(img_dir / f"{c}.nii.gz"), "label": str(lab_dir / f"{c}.nii.gz"),
+                         "case_id": c} for c in cases]
+    paths = [p for fs in files.values() for f in fs
+             for p in (f["image"] if isinstance(f["image"], list) else [f["image"]])]
+    missing = [p for p in paths if not Path(p).is_file()]
     if missing:
         raise FileNotFoundError(f"{len(missing)} images absentes (ex. {missing[0]}) : jeu non préparé ?")
     info["out_channels"] = len(info["labels"])
@@ -77,6 +103,9 @@ def transforms(config: dict, info: dict, train: bool):
     keys = ["image", "label"]
     seq = [T.LoadImaged(keys, image_only=True), T.EnsureChannelFirstd(keys),
            T.Orientationd(keys, axcodes="RAS", labels=(("L", "R"), ("P", "A"), ("I", "S")))]
+    if info.get("label_map"):  # BraTS 2021 : rehaussement 4 → 3 (classes contiguës)
+        orig, target = zip(*sorted(info["label_map"].items()))
+        seq.append(T.MapLabelValued("label", orig_labels=list(orig), target_labels=list(target)))
     window = config["data"].get("ct_window", {}).get(config["dataset"])
     if info["modality"] == "CT" and window:
         seq.append(T.ScaleIntensityRanged("image", a_min=window[0], a_max=window[1], b_min=0.0, b_max=1.0,

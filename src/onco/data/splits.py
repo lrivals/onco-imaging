@@ -18,6 +18,8 @@ import numpy as np
 import pandas as pd
 
 SPLITS = ("train", "val", "test")
+EXTERNAL = "test_externe"  # cas tenus hors du 70/15/15 (BraTS : centre 18, décision du 23/12)
+KNOWN_SPLITS = (*SPLITS, EXTERNAL)
 COLUMNS = ["case_id", "patient_id", "split", "stratum"]
 
 
@@ -83,7 +85,7 @@ def build_split(cases: pd.DataFrame, ratios: Mapping[str, float], seed: int) -> 
 def check_no_leak(df: pd.DataFrame) -> None:
     """Lève SplitLeakError si un patient a des cas dans plusieurs splits, si un split est
     inconnu, ou si un patient_id manque (NaN ou chaîne vide, selon la lecture du csv)."""
-    unknown = set(df["split"].astype(str)) - set(SPLITS)
+    unknown = set(df["split"].astype(str)) - set(KNOWN_SPLITS)
     if unknown:
         raise SplitLeakError(f"split inconnu : {sorted(unknown)}")
     if df["patient_id"].isna().any() or df["patient_id"].astype(str).str.strip().eq("").any():
@@ -126,14 +128,15 @@ def save_split(df: pd.DataFrame, path: Path, **meta) -> dict:
     df.to_csv(path, index=False)
     per_stratum = {}
     for k, g in df.drop_duplicates("patient_id").groupby("stratum"):
-        per_stratum[str(k)] = {s: int((g["split"] == s).sum()) for s in SPLITS}
+        per_stratum[str(k)] = {s: int((g["split"] == s).sum()) for s in KNOWN_SPLITS
+                               if s in SPLITS or (g["split"] == s).any()}
     summary = {
         **meta,
         "cases": int(len(df)),
         "patients": int(df["patient_id"].nunique()),
         "per_split": {s: {"cases": int((df["split"] == s).sum()),
                           "patients": int(df.loc[df["split"] == s, "patient_id"].nunique())}
-                      for s in SPLITS},
+                      for s in KNOWN_SPLITS if s in SPLITS or (df["split"] == s).any()},
         "patients_per_stratum": per_stratum,
         "digest": patients_digest(df),
     }

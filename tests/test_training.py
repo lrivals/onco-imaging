@@ -109,9 +109,20 @@ def test_resume_with_more_epochs_follows_new_cosine(tmp_path, synthetic_config):
     assert [h["lr"] for h in s["history"][1:]] == pytest.approx(expected, abs=1e-9)
 
 
-def test_non_contiguous_labels_refused():
-    """BraTS (0, 1, 2, 4) : refus explicite plutôt qu'une erreur de one-hot dans MONAI."""
-    from onco.training.loop import dataset_files
+def test_non_contiguous_labels_refused(monkeypatch):
+    """Labels 0, 1, 2, 4 (BraTS 2021 brut) : refus explicite plutôt qu'une erreur de one-hot dans MONAI."""
+    from onco.training import loop
 
+    conf = {"datasets": {"x": {"kind": "brats", "root": "raw/x", "modality": "MR",
+                               "labels": {0: "fond", 1: "a", 2: "b", 4: "c"}}}}
+    monkeypatch.setattr(loop, "load_config", lambda name: conf)
     with pytest.raises(ValueError, match="non contigus"):
-        dataset_files({"dataset": "brats2021", "data": {}})
+        loop.dataset_files({"dataset": "x", "data": {}})
+
+
+def test_brats_config_has_contiguous_2023_labels():
+    conf = load_config("data")["datasets"]["brats2021"]
+    assert conf["kind"] == "brats"
+    assert {int(k): v for k, v in conf["labels"].items()} == {0: "fond", 1: "necrose", 2: "oedeme",
+                                                              3: "tumeur_rehaussee"}
+    assert conf["regions"] == {"WT": [1, 2, 3], "TC": [1, 3], "ET": [3]}

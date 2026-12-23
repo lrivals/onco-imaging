@@ -36,11 +36,12 @@ Paramètres (variables d'environnement `ONCO_*` ou valeurs ci-dessous) :
 
 | Paramètre | Défaut | Rôle |
 |---|---|---|
-| `DATASET` | `synthetic` | `synthetic`, `msd_brain`, `msd_liver`, `lidc` |
+| `DATASET` | `synthetic` | `synthetic`, `msd_brain`, `msd_liver`, `lidc`, `brats2021` |
 | `RUN` | `gabarit-essai` | nom du run : dossier `experiments/<RUN>/` |
 | `EPOCHS` | 2 | nombre total d'epochs |
 | `STOP_AFTER` | aucun | arrêter après n epochs dans cette session (essai de reprise) |
 | `MAX_CASES` | aucun | limiter le nombre de cas par split (petit échantillon) |
+| `SPLIT_FILE` | aucun | split provisoire (csv), à la place de `data/splits/<jeu>.csv` (essai avant le split fixé) |
 | `REV` | `main` | branche ou commit cloné sur Colab |
 
 Sur Colab : Exécution > Modifier le type d'exécution > GPU, puis tout exécuter. Si la cellule de
@@ -57,6 +58,7 @@ RUN = os.environ.get("ONCO_RUN", "gabarit-essai")
 EPOCHS = int(os.environ.get("ONCO_EPOCHS", "2"))
 STOP_AFTER = int(os.environ["ONCO_STOP_AFTER"]) if os.environ.get("ONCO_STOP_AFTER") else None
 MAX_CASES = int(os.environ["ONCO_MAX_CASES"]) if os.environ.get("ONCO_MAX_CASES") else None
+SPLIT_FILE = os.environ.get("ONCO_SPLIT_FILE") or None
 REV = os.environ.get("ONCO_REV", "main")
 DRIVE_DIR = "/content/drive/MyDrive/OncoImaging"   # data/*.tar et runs/ ; None : pas de Drive
 REPO_URL = "https://github.com/lrivals/onco-imaging.git"
@@ -102,6 +104,8 @@ config = load_config("train_template")
 config.update(dataset=DATASET, run=RUN, stop_after=STOP_AFTER)
 config["train"]["epochs"] = EPOCHS
 config["data"]["max_cases"] = MAX_CASES
+if SPLIT_FILE:
+    config["data"]["split_file"] = SPLIT_FILE
 files, info = dataset_files(config)
 print({split: len(cases) for split, cases in files.items()}, info)'''
 
