@@ -90,9 +90,12 @@ avec deux annotations (BraTS 2016 et 2017), ou plusieurs dates du même patient.
 deux ou trois ensembles de `data/splits/msd_brain.csv`** (22 train et test, 22 train et val, 9 val et test, 6 dans
 les trois). La liste est dans `msd_brain_brats2021.json` (`sujets_msd_dans_plusieurs_splits_liste`).
 
-`msd_brain.csv` n'a pas été modifié : aucun protocole de la phase 2 n'utilise MSD Brain seul, et ce split fixé a
+`msd_brain.csv` n'a pas été modifié (décision du 23/12, décision 4 de
+[protocoles-experimentaux.md](protocoles-experimentaux.md#6-décisions-prises-le-2312)) : aucun protocole de la phase 2 n'utilise MSD Brain seul, et ce split fixé a
 servi à l'essai T19d. Pour ces 59 sujets, le patient BraTS prend l'ensemble le plus fréquent parmi ses cas MSD (à
 égalité : train, puis val, puis test, `correspondance.resolve_split`).
+
+Conséquence : un chiffre mesuré sur le split MSD Brain seul vérifie la chaîne, il ne sert pas de résultat.
 
 ## Split BraTS (`data/splits/brats2021.csv`)
 

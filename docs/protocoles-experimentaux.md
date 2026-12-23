@@ -68,7 +68,7 @@ entraînements 3D sur Colab.
 - Correspondance MSD Brain ↔ BraTS faite (T19g, [correspondance-msd-brats.md](correspondance-msd-brats.md)) :
   262 cas BraTS sont le même examen qu'un cas MSD, aucun au centre 18. MSD Brain compte plusieurs examens d'un même
   sujet, et 59 sujets sont répartis sur plusieurs ensembles de `msd_brain.csv` (fuite interne à MSD, laissée telle
-  quelle : MSD Brain ne sert seul à aucun protocole).
+  quelle par décision du 23/12 : MSD Brain ne sert seul à aucun protocole, voir décision 4).
 - Essai réel du notebook (T19d) : MSD Brain, 4 cas par split, 1 epoch sur CPU en 87 s. Le Dice obtenu (0,011)
   ne mesure rien : seule la chaîne est vérifiée.
 - Statistiques par jeu : `docs/stats/msd_brain.md`, `docs/stats/msd_liver.md`, `docs/stats/lidc.md`, et pour BraTS
@@ -312,8 +312,9 @@ Léonard : aucun agent n'ouvre Colab.
 | L9 | LIDC (P5) | `scripts/convert_lidc.py`, `lidc.excluded_cases`, L3 (FROC à ajouter) | FROC et vérité par seuil d'accord | FROC sur cas synthétiques | critères de P5 | M @ia | téléchargement LIDC (@toi), lieu de calcul |
 | L10 | Encodeur partagé (P6) | L4, L8 | têtes par cancer, lots alternés | une passe sur deux jeux synthétiques | critères de P6 | L @ia, L @toi | L6, L7, L8 |
 
-Les décisions de la section 6 sont prises (23/12). L1, L3 et L4 peuvent commencer tout de suite, L2 après L1 ; L5
-attend le feu vert pour l'envoi de l'archive sur le Drive.
+Avancement au 23/12 : les décisions de la section 6 sont prises ; L1, L3 et L4 sont faits, L2 aussi (split BraTS
+fixé, empreinte `1b28ea7e29d5f8f6`). L5 attend le feu vert pour l'envoi de l'archive BraTS sur le Drive ; L6 et la
+suite attendent L5.
 
 ## 6. Décisions prises le 23/12
 
@@ -328,3 +329,8 @@ attend le feu vert pour l'envoi de l'archive sur le Drive.
 3. **GPU de la phase 2 : Colab payant d'emblée.** Tous les protocoles gardent 3 graines, nnU-Net compris. Les 2
    premiers epochs de P1 sont quand même mesurés (temps, mémoire), pour fixer la taille des patchs et corriger les
    coûts estimés ci-dessus. Option écartée : Colab gratuit d'abord. La tâche T04 est close.
+4. **Fuite interne à MSD Brain : laissée telle quelle.** 59 sujets ont des cas dans plusieurs ensembles de
+   `msd_brain.csv` ([correspondance-msd-brats.md](correspondance-msd-brats.md)). Le split n'est pas corrigé : aucun
+   protocole n'utilise MSD Brain seul, et le split BraTS suit l'ensemble le plus fréquent de chaque sujet. En
+   conséquence, aucun chiffre mesuré sur le split MSD Brain seul (essais T19d et T19f compris) ne sert de résultat ;
+   ces essais vérifient seulement la chaîne. Option écartée : regrouper MSD Brain par sujet et recalculer le split BraTS.
