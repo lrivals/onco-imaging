@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from onco.data.splits import (SPLITS, SplitLeakError, build_split, check_disjoint, check_no_leak,
+from onco.data.splits import (EXTERNAL, SPLITS, SplitLeakError, build_split, check_disjoint, check_no_leak,
                               load_split, save_split, split_counts)
 from onco.paths import SPLITS_DIR, load_config
 
@@ -92,15 +92,16 @@ FIXED = sorted(SPLITS_DIR.glob("*.csv"))
 
 @pytest.mark.parametrize("path", FIXED, ids=[p.stem for p in FIXED])
 def test_fixed_splits_have_no_leak(path: Path):
-    """Les splits versionnés : un patient dans un seul split, proportions 70/15/15 tenues."""
+    """Les splits versionnés : un patient dans un seul split, proportions 70/15/15 tenues (hors test_externe)."""
     df = load_split(path)  # appelle check_no_leak
     ratios = load_config("data")["splits"]["ratios"]
-    n = df["patient_id"].nunique()
-    per = df.drop_duplicates("patient_id")["split"].value_counts()
+    inner = df[df["split"] != EXTERNAL]
+    n = inner["patient_id"].nunique()
+    per = inner.drop_duplicates("patient_id")["split"].value_counts()
     for s in SPLITS:
         assert abs(per.get(s, 0) - ratios[s] * n) <= max(2, 0.01 * n), (s, per.get(s, 0))
     assert not df["case_id"].duplicated().any()
 
 
 def test_fixed_splits_exist():
-    assert {p.stem for p in FIXED} >= {"msd_brain", "msd_liver", "lidc"}
+    assert {p.stem for p in FIXED} >= {"msd_brain", "msd_liver", "lidc", "brats2021"}

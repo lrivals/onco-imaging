@@ -40,7 +40,7 @@ Protocoles des expériences des phases 2 et suivantes (questions, critères fix�
 | T19d | Essai local du notebook sur un petit échantillon réel (`ONCO_DATASET=msd_brain ONCO_MAX_CASES=4`) | @ia | S | fait le 23/12 : 4 cas par split, 1 epoch sur CPU en 87 s, checkpoint, historique et MLflow écrits |
 | T19e | Place sur le Drive (23 Go libres) : MSD Liver (29 Go) et LIDC converti (~50 Go) n'y tiennent pas. Choisir : plus d'espace, version réduite de LIDC pour Colab (rééchantillonnée, recadrée), ou LIDC entraîné ailleurs ; MSD Liver se télécharge directement sur Colab | @toi | S | décidée le 22/12 : LIDC hors Colab pour l'instant (lieu d'entraînement choisi en phase 2), pas d'archive LIDC ; MSD Liver téléchargé directement sur Colab depuis le miroir AWS, sans passer par le Drive |
 | T19f | Ouvrir `notebooks/colab_template.ipynb` sur Colab (GPU, `REV = "main"`, `DATASET = "msd_brain"`) : montage du Drive, extraction de msd_brain, arrêt pendant l'entraînement et reprise, `experiments/<RUN>` dans `MyDrive/OncoImaging/runs/` | @toi | S | msd_brain est sur le Drive depuis le 22/12 : à faire ; BraTS ira aussi sur le Drive, envoi sur feu vert (décision du 23/12) |
-| T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) par comparaison des volumes, puis split BraTS par patient aligné sur `data/splits/msd_brain.csv` et vérifié par `splits.check_disjoint` dans un test ; labels BraTS 2023 1 nécrose, 2 œdème, 3 rehaussement (le 4 de 2021 devient 3, vérifié) ; la table BraTS2023_2017_GLI_Mapping.xlsx donne l'identifiant BraTS 2017 de 285 cas | @ia | M | données là depuis le 22/12 ; décidé le 23/12 : le centre 18 (382 cas, aucun patient commun avec MSD Brain) reste entier en test externe, le reste en 70/15/15 |
+| T19g | Correspondance des sujets MSD Brain ↔ BraTS 2021 (mêmes patients 2016-2017) par comparaison des volumes, puis split BraTS par patient aligné sur `data/splits/msd_brain.csv` et vérifié par `splits.check_disjoint` dans un test ; labels BraTS 2023 1 nécrose, 2 œdème, 3 rehaussement (le 4 de 2021 devient 3, vérifié) ; la table BraTS2023_2017_GLI_Mapping.xlsx donne l'identifiant BraTS 2017 de 285 cas | @ia | M | fait le 23/12 (lot L2, [correspondance-msd-brats.md](correspondance-msd-brats.md)) : 262 cas BraTS sont le même examen qu'un cas MSD (tous parmi les 285 à identifiant 2017), aucun au centre 18 ; split `data/splits/brats2021.csv` : 608 / 131 / 130 patients, centre 18 (382 cas, 264 patients) en `test_externe`, 262 patients alignés sur MSD, seconds examens avec le premier ; 59 sujets MSD sont déjà sur plusieurs ensembles de `msd_brain.csv` (fuite interne à MSD, non corrigée) |
 | T19 | Relire le pipeline de données, les splits et le montage Drive/Colab | @toi | S | relecture par l'agent faite le 22/12 (7 corrections, [rapport](rapports/phase-1.md)) ; pull request [#1](https://github.com/lrivals/onco-imaging/pull/1) fusionnée par Léonard le 22/12 ; fait |
 
 Livrable : pipeline de données reproductible.
@@ -50,7 +50,9 @@ Livrable : pipeline de données reproductible.
 Lots L1, L3 et L4 de [protocoles-experimentaux.md](protocoles-experimentaux.md) faits le 23/12 (branche
 `phase-2-l1-l3-l4`) : chargeur BraTS 4 canaux (`onco.data.brats`), évaluation (`onco.eval`, `scripts/evaluate.py`),
 `configs/brats_unet.yaml` et inférence de test (`onco.training.infer`). BraTS compte 1 251 cas pour 1 133 patients
-(118 seconds examens `-001`) : le split de L2 (T19g) les garde avec leur patient.
+(118 seconds examens `-001`) : le split de L2 (T19g) les garde avec leur patient. L2 fait le 23/12 (branche
+`phase-2-l2`) : correspondance MSD Brain ↔ BraTS et split BraTS, voir
+[correspondance-msd-brats.md](correspondance-msd-brats.md).
 
 | Id | Tâche | Qui | Taille |
 |---|---|---|---|

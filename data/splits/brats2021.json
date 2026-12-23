@@ -1,0 +1,53 @@
+{
+  "dataset": "brats2021",
+  "seed": 20261222,
+  "ratios": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "source": "cas de data/raw/brats2021 ; centre 18 de la table BraTS 2023 GLI en test_externe ; patients de MSD Brain alignés sur data/splits/msd_brain.csv (data/splits/correspondance/sujets.csv)",
+  "unit": "patient",
+  "test_externe": "centre 18",
+  "patients_alignes_msd_brain": 262,
+  "cases": 1251,
+  "patients": 1133,
+  "per_split": {
+    "train": {
+      "cases": 608,
+      "patients": 608
+    },
+    "val": {
+      "cases": 131,
+      "patients": 131
+    },
+    "test": {
+      "cases": 130,
+      "patients": 130
+    },
+    "test_externe": {
+      "cases": 382,
+      "patients": 264
+    }
+  },
+  "patients_per_stratum": {
+    "brats_seul": {
+      "train": 402,
+      "val": 98,
+      "test": 107
+    },
+    "centre_18": {
+      "train": 0,
+      "val": 0,
+      "test": 0,
+      "test_externe": 264
+    },
+    "msd_brain": {
+      "train": 206,
+      "val": 33,
+      "test": 23
+    }
+  },
+  "digest": "e043caa4df2b2e89",
+  "split_digest": "1b28ea7e29d5f8f6"
+}

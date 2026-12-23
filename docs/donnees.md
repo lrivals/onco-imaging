@@ -175,7 +175,8 @@ Contenu vérifié le 23/12 (archive et table téléchargées par Léonard, MD5 c
   `Brats17_TCIA_231_1`), `BraTS2020` pour 369. Les 4 lignes en plus sont des cas IvyGAP de BraTS 2020
   absents de 2021. Cohortes : Private Collection 987, TCGA-GBM 102, TCGA-LGG 65, IvyGAP 34,
   CPTAC-GBM 33, priorToBraTS2017 30, ACRIN-FMISO-Brain 4. La colonne `BraTS2017` aide la
-  correspondance avec MSD Brain (T19g), qui reprend les cas 2016-2017 sans leurs identifiants.
+  correspondance avec MSD Brain (T19g), qui reprend les cas 2016-2017 sans leurs identifiants : faite le 23/12,
+  voir [correspondance-msd-brats.md](correspondance-msd-brats.md).
 
 ## CAMELYON16 (phase 4)
 

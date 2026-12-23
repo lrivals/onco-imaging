@@ -161,7 +161,12 @@ Deux pièges structurent la suite :
 \begin{itemize}
 \item Les quatre jeux ne sont pas indépendants : MSD Task01 et BraTS partagent des patients\ifbratscorr{} (la table
   de correspondance de BraTS donne un identifiant BraTS 2017 à \bratsAvecDeuxMilleDixSept{} des \casBrats{} cas)\fi.
+\ifmsdbrats
+  La correspondance est établie (T19g, section~\ref{sec:correspondance}) : \corrCasBratsMemeExamen{} cas BraTS sont
+  le même examen qu'un cas MSD, et le découpage BraTS suit celui de MSD pour ces patients.
+\else
   Tant que la correspondance n'est pas établie (T19g), aucun résultat ne combine les deux.
+\fi
 \item Les codes de labels ne se comparent pas d'un jeu à l'autre : toute métrique se calcule sur les régions WT, TC,
   ET reconstruites pour chaque jeu (figure~\ref{fig:regions}).
 \end{itemize}
@@ -383,8 +388,10 @@ T19f), puis segmentation 3D. Sa place exacte dépend de la correspondance avec B
   zéro sur zéro si le modèle n'y prédit rien, et la convention retenue changera la moyenne (section~\ref{sec:evaluation}).
 \item \textbf{Géométrie.} Volumes déjà à pas commun : pas de rééchantillonnage à prévoir pour ce jeu.
 \fi
-\item \textbf{Fuite.} Ces patients sont aussi dans BraTS : MSD Task01 ne sert ni de test externe pour un modèle
-  entraîné sur BraTS, ni l'inverse, tant que T19g n'est pas faite.
+\item \textbf{Fuite.} Ces patients sont aussi dans BraTS : MSD Task01 ne sert pas de test externe pour un modèle
+  entraîné sur BraTS, ni l'inverse.\ifmsdbrats{} De plus, MSD contient plusieurs examens d'un même sujet
+  (\corrCasSujetsPlusieursCas{} cas pour \corrSujetsPlusieursCas{} sujets), et \corrSujetsPlusieursSplits{} de ces
+  sujets ont des examens dans deux ensembles de son découpage (section~\ref{sec:correspondance}).\fi
 \item \textbf{Validation.} \splitMsdBrainVal{} patients en validation et \splitMsdBrainTest{} en test : assez pour
   suivre l'entraînement, peu pour à la fois choisir un modèle et mesurer sa calibration dans le même ensemble.
 \end{itemize}
@@ -549,8 +556,10 @@ publiées. Préalable : la correspondance des sujets avec MSD BrainTumour (T19g)
   cas\ifdefined\unSurMsdBrainET{}, comme dans MSD Task01 (un sur \unSurMsdBrainET{})\fi. \videBratsET{} cas n'ont pas
   de tumeur rehaussée et \videBratsTC{} pas de cœur tumoral : la convention de Dice sur région vide comptera.
 \fi
-\item \textbf{Pas encore de découpage.} Le découpage BraTS se fera après la correspondance avec MSD Task01 (T19g),
-  pour qu'un patient commun tombe dans le même ensemble des deux côtés. Aucun entraînement BraTS avant.
+\item \textbf{Découpage.} Le centre 18 (\splitBratsTestExterneCas{} cas, \splitBratsTestExterne{} patients) est mis
+  entier de côté comme test externe ; les \splitBratsCasInternes{} autres cas sont découpés par patient
+  (tableau~\ref{tab:splits}), \splitBratsAlignesMsd{} patients suivant l'ensemble de leurs cas MSD
+  (section~\ref{sec:correspondance}). Les \splitBratsPatientsPlusieursCas{} seconds examens restent avec le premier.
 \item \textbf{Format.} Quatre fichiers par cas, à assembler en quatre canaux ; labels à rendre contigus (0 à 3) : la
   copie 2023 l'est déjà, mais la configuration (\texttt{configs/data.yaml}) décrit encore les codes de 2021, et le
   gabarit refuse des labels non contigus.
@@ -587,8 +596,9 @@ dans deux ensembles, ce qu'un test automatique vérifie.
 \begin{table}[H]
 \centering\small
 \tableSplits
-\caption{Découpages fixés (cas / patients). Un cas MSD compte comme un patient (pas d'identifiant publié) ;
-pour LIDC, \splitLidcPatientsPlusieursCas{} patients ont plusieurs scanners et restent ensemble.}
+\caption{Découpages fixés (cas / patients). Un cas MSD compte comme un patient (pas d'identifiant publié), ce qui
+est faux pour une partie des cas (section~\ref{sec:correspondance}) ; pour LIDC, \splitLidcPatientsPlusieursCas{}
+patients ont plusieurs scanners et restent ensemble ; pour BraTS, le test externe est le centre 18.}
 \label{tab:splits}
 \end{table}
 
@@ -609,10 +619,47 @@ aucun résultat.}
 \item \textbf{La calibration demande ses propres patients.} La calibrer sur les voxels n'y change rien : les voxels
   d'un même patient ne sont pas indépendants. Pour MSD Liver, retirer des patients de l'entraînement pour calibrer
   réduirait un entraînement déjà court (\splitMsdLiverTrain{} patients) : arbitrage à faire en T52.
-\item \textbf{Entre jeux}, le même principe vaut : un patient de MSD Task01 présent dans BraTS doit tomber dans le même
-  ensemble des deux côtés (\texttt{splits.check\_disjoint}, prêt dans le code, sans table de correspondance à ce jour).
+\item \textbf{Entre jeux}, le même principe vaut : un patient de MSD Task01 présent dans BraTS tombe dans le même
+  ensemble des deux côtés (\texttt{splits.check\_disjoint}, vérifié par un test sur les fichiers fixés).
 \end{itemize}
 \end{retenir}
+
+\ifmsdbrats
+\subsection{Correspondance MSD Task01 \texorpdfstring{$\leftrightarrow$}{-} BraTS (T19g)}
+\label{sec:correspondance}
+
+MSD ne publie pas l'origine de ses cas. Les deux jeux sont recalés sur le même atlas ; une fois réorientés en RAS
+(BraTS est en LPS), un même examen tombe voxel sur voxel. Chaque cas MSD est comparé à tous les cas BraTS par la
+corrélation de leurs FLAIR sous-échantillonnées, et par le Dice de leurs tumeurs
+(\texttt{src/onco/data/correspondance.py}, \texttt{scripts/match\_msd\_brats.py}). Entre deux patients BraTS
+différents (\corrCouplesDifferents{} couples), la corrélation ne dépasse jamais \corrRMaxDifferents{} : au-dessus de
+\corrRPatient{}, deux examens sont tenus pour le même patient ; au-dessus de \corrRExamen{}, pour le même examen.
+
+\begin{itemize}
+\item \textbf{Même examen} : \corrIdentique{} cas MSD ont aussi le même masque, au voxel près ; \corrMemeExamen{} ont un
+  masque différent (annotation reprise entre éditions). Ils correspondent à \corrCasBratsMemeExamen{} cas BraTS,
+  \ifbratscorr\corrIdDeuxMilleDixSeptRetrouves{} d'entre eux parmi les \bratsAvecDeuxMilleDixSept{} qui ont un
+  identifiant BraTS 2017 (\corrSansIdDeuxMilleDixSept{} sans), et \corrCentreDixHuit{} patient lié au centre 18\fi.
+\item \textbf{Autre examen du même patient} : \corrMemePatient{} cas MSD.
+\item \textbf{Ambigus} (corrélation entre \corrRAmbigu{} et \corrRPatient{}, zone où tombent aussi des patients
+  différents) : \corrAmbigu{} cas ; \textbf{sans correspondant} : \corrAbsent{} cas. Aucun lien n'est retenu pour eux.
+\item \textbf{Sujets.} En reliant aussi les cas MSD entre eux, les \casMsdBrain{} cas MSD forment
+  \corrSujetsMsd{} sujets : \corrSujetsMsdBrats{} présents dans BraTS, \corrSujetsMsdSeul{} seulement dans MSD.
+  \corrSujetsPlusieursCas{} sujets ont plusieurs cas MSD, et \corrSujetsPlusieursSplits{} d'entre eux sont répartis
+  sur deux ensembles du découpage MSD : pour eux, le patient BraTS prend l'ensemble le plus fréquent parmi leurs cas
+  MSD (à égalité : entraînement, puis validation, puis test).
+\end{itemize}
+
+\begin{retenir}
+\begin{itemize}
+\item \textbf{Limite.} La corrélation ne retrouve que des examens proches dans le temps : les seconds examens BraTS
+  ne ressemblent à leur premier qu'à \corrRSecondExamenMin{}--\corrRSecondExamenMax{}. Un sujet MSD scanné à une date
+  éloignée d'un cas BraTS peut donc rester classé sans correspondant.
+\item \textbf{MSD Task01 a une fuite interne} : son découpage compte chaque cas comme un patient. Il ne sert à aucun
+  protocole de la phase 2 ; s'il devait servir seul, il faudrait le refaire par sujet.
+\end{itemize}
+\end{retenir}
+\fi
 
 \section{Prétraitement et forme d'un échantillon}
 \label{sec:pretraitement}
