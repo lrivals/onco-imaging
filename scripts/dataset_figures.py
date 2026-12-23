@@ -23,11 +23,13 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from onco.paths import ROOT, SPLITS_DIR, data_dir  # noqa: E402
+from onco.data.lidc import CONSENSUS  # noqa: E402
+from onco.paths import ROOT, SPLITS_DIR, data_dir, load_config  # noqa: E402
 
 OUT = ROOT / "docs" / "rapports" / "donnees"
 FIG = OUT / "figures"
 SPLITS = ("train", "val", "test")
+PETIT_MM = 6  # nodule « petit » : diamètre sous ce seuil (pointillé de la figure, première classe du tableau)
 # Palette de référence (mode clair) : trois premiers emplacements, validés ensemble ; un découpage = une couleur.
 COUL = {"train": "#257de0", "val": "#f47230", "test": "#00b894", "non découpé": "#9c9c9c"}
 TEXTE, TEXTE2, GRILLE = "#191919", "#666666", "#e0e0e0"
@@ -65,6 +67,7 @@ def splits_summary() -> dict:
         df = pd.read_csv(f)
         out[f.stem] = {s: dict(cas=int((df["split"] == s).sum()), patients=int(df.loc[df["split"] == s, "patient_id"].nunique()))
                        for s in SPLITS}
+        out[f.stem]["patients_plusieurs_cas"] = int((df.groupby("patient_id")["case_id"].nunique() > 1).sum())
     return out
 
 
@@ -83,8 +86,8 @@ def lidc(ch: dict) -> None:
              lecteurs={int(k): int(v) for k, v in nod["n_readers"].value_counts().sort_index().items()},
              malignite_classes=dict(benin=int((nod["malignancy"] <= 2).sum()), indetermine=int((nod["malignancy"] == 3).sum()),
                                     suspect=int((nod["malignancy"] >= 4).sum())),
-             diametre_classes={str(k): int(v) for k, v in pd.cut(nod["diameter_mm"], [0, 6, 10, 20, 30, 100],
-                                                                  labels=["<6", "6-10", "10-20", "20-30", ">=30"]).value_counts().sort_index().items()},
+             diametre_classes={str(k): int(v) for k, v in pd.cut(nod["diameter_mm"], [0, PETIT_MM, 10, 20, 30, 100],
+                                                                  labels=["<6", f"{PETIT_MM}-10", "10-20", "20-30", ">=30"]).value_counts().sort_index().items()},
              converties=int(cases["nx"].notna().sum()) if "nx" in cases else 0)
     if "nodule_fraction" in cases:
         r["fraction_nodule"] = q(cases["nodule_fraction"])
@@ -110,8 +113,8 @@ def lidc(ch: dict) -> None:
     hist_splits(axs[0], nod, "diameter_mm", bins=np.arange(2, 52, 2))
     axs[0].set_xlabel("diamètre du nodule (mm)")
     axs[0].set_ylabel("densité")
-    axs[0].axvline(6, color=TEXTE2, lw=0.8, ls="--")
-    axs[0].text(6.8, axs[0].get_ylim()[1] * 0.9, "6 mm", color=TEXTE2, fontsize=6.5)
+    axs[0].axvline(PETIT_MM, color=TEXTE2, lw=0.8, ls="--")
+    axs[0].text(PETIT_MM + 0.8, axs[0].get_ylim()[1] * 0.9, f"{PETIT_MM} mm", color=TEXTE2, fontsize=6.5)
     for i, s in enumerate(SPLITS):
         m = nod.loc[nod["split"] == s, "malignancy"].round().clip(1, 5)
         part = m.value_counts(normalize=True).reindex([1, 2, 3, 4, 5], fill_value=0)
@@ -205,7 +208,7 @@ def msd_complet(ch: dict, name: str, regions: list[str]) -> None:
     fig, axs = plt.subplots(1, len(regions), figsize=(2.1 * len(regions), 2.0), squeeze=False)
     for ax, reg in zip(axs[0], regions):
         hist_splits(ax, df, f"{reg}_ml", bins=25, log=True)
-        ax.set_xlabel(f"{reg} : log10 volume (mL)")
+        ax.set_xlabel(f"{reg.replace('_', ' ')}\nlog10 volume (mL)")  # deux lignes : libellés voisins sans chevauchement
     axs[0][0].set_ylabel("densité")
     axs[0][0].legend(fontsize=6.5)
     fig.savefig(FIG / f"{name}_volumes.pdf")
@@ -243,6 +246,10 @@ def write_tex(ch: dict) -> None:
         nom = "".join(x.capitalize() for x in ds.split("_") if x).rstrip("0123456789")
         out += [f"\\newcommand{{\\split{nom}{s.capitalize()}}}{{{f(sp[s]['patients'])}}}" for s in SPLITS]
         out.append(f"\\newcommand{{\\split{nom}Patients}}{{{f(sum(sp[s]['patients'] for s in SPLITS))}}}")
+        out.append(f"\\newcommand{{\\split{nom}PatientsPlusieursCas}}{{{f(sp.get('patients_plusieurs_cas', 0))}}}")
+    ratios = load_config("data")["splits"]["ratios"]
+    out += [f"\\newcommand{{\\splitProportions}}{{{'/'.join(f(100 * ratios[s]) for s in SPLITS)}}}",
+            f"\\newcommand{{\\lidcConsensus}}{{{f(100 * CONSENSUS)}}}"]
     fois = " $\\times$ "
     for ds, nom in (("msd_brain", "MsdBrain"), ("msd_liver", "MsdLiver"), ("brats2021", "Brats")):
         g = ch.get("geometrie", {}).get(ds)
@@ -292,7 +299,8 @@ def write_tex(ch: dict) -> None:
                  lidcBenin=f(r["malignite_classes"]["benin"]), lidcIndet=f(r["malignite_classes"]["indetermine"]),
                  lidcSuspect=f(r["malignite_classes"]["suspect"]), lidcUnLecteur=f(r["lecteurs"].get("1", 0)),
                  lidcQuatre=f(sum(v for k, v in r["lecteurs"].items() if int(k) >= 4)),
-                 lidcConverties=f(r["converties"]), lidcDiamMed=f(r["diametre"]["mediane"], 1))
+                 lidcConverties=f(r["converties"]), lidcSeuilPetit=f(PETIT_MM), lidcDiamMed=f(r["diametre"]["mediane"], 1),
+                 geoLidcEpaisseurMin=f(r["epaisseur"]["min"], 1), geoLidcEpaisseurMax=f(r["epaisseur"]["max"], 1))
         out += ["", *[f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in m.items()]]
         rows = [f"épaisseur de coupe (mm) & {mq(r['epaisseur'], 2)} & {f(r['epaisseur']['min'], 2)} -- {f(r['epaisseur']['max'], 1)} \\\\",
                 f"pixel (mm) & {mq(r['pixel'], 2)} & {f(r['pixel']['min'], 2)} -- {f(r['pixel']['max'], 2)} \\\\",
@@ -302,7 +310,7 @@ def write_tex(ch: dict) -> None:
                 f"volume d'un nodule (mm³) & {mq(r['volume'], 0)} & {f(r['volume']['min'])} -- {f(r['volume']['max'])} \\\\",
                 f"malignité médiane (1 à 5) & {mq(r['malignite'], 1)} & {f(r['malignite']['min'])} -- {f(r['malignite']['max'])} \\\\"]
         out += ["\\newcommand{\\tableLidc}{%", *tabular("lll", "Variable & médiane [Q1 ; Q3] & min -- max", rows), "}"]
-        bornes = {"<6": "$<$ 6", "6-10": "6 -- 10", "10-20": "10 -- 20", "20-30": "20 -- 30", ">=30": "$\\geq$ 30"}
+        bornes = {"<6": f"$<$ {PETIT_MM}", f"{PETIT_MM}-10": f"{PETIT_MM} -- 10", "10-20": "10 -- 20", "20-30": "20 -- 30", ">=30": "$\\geq$ 30"}
         rows = [f"{bornes.get(k, k)} & {f(v)} & {f(100 * v / r['nodules'], 1)} \\\\" for k, v in r["diametre_classes"].items()]
         out += ["\\newcommand{\\tableLidcDiam}{%", *tabular("lrr", "Diamètre (mm) & Nodules & \\%", rows), "}"]
     if "msd_brain_partiel" in ch:

@@ -121,7 +121,7 @@ MSD Task03 Liver & foie (LiTS) & CT & foie, tumeur & segmentation, transfert IRM
 LIDC-IDRI & nodules pulmonaires & CT thoracique & contours de 1 à 4 radiologues, malignité 1--5 & détection, segmentation, caractérisation \\
 \bottomrule
 \end{tabular}}
-\caption{Jeux de la phase 1. CAMELYON16, CPTAC et Duke-Breast-Cancer-MRI viendront aux phases 3 et 4
+\caption{Jeux de la phase 1, d'après leur documentation~\cite{baid2021,simpson2019,armato2011}. CAMELYON16, CPTAC et Duke-Breast-Cancer-MRI viendront aux phases 3 et 4
 (histologie, clinique, stadification).}
 \end{table}
 
@@ -225,7 +225,7 @@ ont les mêmes distributions, ce qui valide le découpage stratifié.}
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{lidc_nodules.pdf}
-\caption{Nodules : diamètre (pointillé à 6\,mm), malignité médiane et nombre de lecteurs ayant tracé le nodule.}
+\caption{Nodules : diamètre (pointillé à \lidcSeuilPetit{}\,mm), malignité médiane et nombre de lecteurs ayant tracé le nodule.}
 \label{fig:lidc-nodules}
 \end{figure}
 
@@ -237,7 +237,7 @@ ont les mêmes distributions, ce qui valide le découpage stratifié.}
 
 Ce que les chiffres imposent :
 \begin{itemize}
-\item \textbf{des cibles minuscules} : diamètre médian \lidcDiamMed{}\,mm, \lidcPetits{} nodules sous 6\,mm, dans des
+\item \textbf{des cibles minuscules} : diamètre médian \lidcDiamMed{}\,mm, \lidcPetits{} nodules sous \lidcSeuilPetit{}\,mm, dans des
   volumes de plusieurs centaines de coupes. Le déséquilibre fond/nodule est extrême : la perte et l'échantillonnage
   des patchs devront viser les nodules ;
 \item \textbf{une vérité terrain incertaine} : \lidcUnLecteur{} nodules n'ont été tracés que par un lecteur, et
@@ -246,19 +246,23 @@ Ce que les chiffres imposent :
 \item \textbf{une malignité surtout indéterminée} : \lidcBenin{} nodules bénins ($\leq 2$), \lidcIndet{} à 3 et
   \lidcSuspect{} suspects ($\geq 4$) ; les autres ont une médiane non entière. Une tâche de caractérisation devra
   écarter ou traiter à part la classe 3 ;
-\item \textbf{une géométrie hétérogène} : épaisseur de coupe de 0,6 à 5\,mm, d'où un rééchantillonnage obligatoire
-  avant tout modèle 3D.
+\item \textbf{une géométrie hétérogène} : épaisseur de coupe de \geoLidcEpaisseurMin{} à \geoLidcEpaisseurMax{}\,mm
+  (en-têtes DICOM des \lidcScans{} scanners, tels que la base pylidc les enregistre), d'où un rééchantillonnage
+  obligatoire avant tout modèle 3D.
 \end{itemize}
 
-Images converties à ce jour : \lidcConverties{} scanners sur \lidcScans{}. Le téléchargement complet (128\,Go) suit
-celui de MSD ; les statistiques d'intensité (unités Hounsfield) et de volume des masques de consensus s'ajouteront
+Images converties à ce jour : \lidcConverties{} scanners sur \lidcScans{}. Le téléchargement complet (128\,Go pour
+les seuls scanners CT, d'après la documentation, non mesuré ici\footnote{Relevé du 22/12/2026 sur la page TCIA de la
+collection, \url{https://www.cancerimagingarchive.net/collection/lidc-idri/}, consigné dans \texttt{docs/donnees.md}.})
+suit celui de MSD ; les statistiques d'intensité (unités Hounsfield) et de volume des masques de consensus s'ajouteront
 alors à ce rapport.
 \else
 Statistiques LIDC pas encore produites.
 \fi
 
 \textbf{Tâches visées.} Détection des nodules (RetinaNet, ou boîtes tirées de la segmentation ; T24, T25), avec la
-sensibilité par lésion comme métrique principale ; segmentation sur le masque de consensus à 50\,\% des lecteurs ;
+sensibilité par lésion comme métrique principale ; segmentation sur le masque de consensus à \lidcConsensus{}\,\% des
+lecteurs ;
 caractérisation de la malignité si la classe 3 est traitée proprement.
 
 \begin{retenir}
@@ -270,7 +274,7 @@ caractérisation de la malignité si la classe 3 est traitée proprement.
   se donnera pour chaque niveau d'accord, jamais pour un seul.
 \item \textbf{La malignité notée est une appréciation}, pas un diagnostic confirmé ; les \lidcIndet{} nodules à 3 ne
   sont ni bénins ni malins.
-\item \textbf{Découpage.} Les patients à deux scanners restent dans le même ensemble (\lidcScans{} scanners pour
+\item \textbf{Découpage.} Les \splitLidcPatientsPlusieursCas{} patients à plusieurs scanners restent dans le même ensemble (\lidcScans{} scanners pour
   \lidcPatients{} patients), et le tirage tient la proportion de patients sans nodule dans chaque ensemble
   (section~\ref{sec:decoupage}).
 \item \textbf{Ce qui manque.} Tant que les images ne sont pas converties (\lidcConverties{} sur \lidcScans{}), ni les
@@ -343,7 +347,7 @@ avec \geoMsdBrainCanaux{} canaux.
 \textbf{Jeu en cours de téléchargement.} Les \msdpCas{} premiers volumes complets de l'archive (images sans leurs
 masques, qui viennent plus loin dans l'archive) donnent déjà la géométrie : tous en \msdpForme{}, voxels de
 \msdpEsp{}\,mm, orientation \msdpOrient{}. Les volumes sont recalés, crâne retiré et rééchantillonnés à 1\,mm
-isotrope par les organisateurs : volume du cerveau \msdpCerveau{}\,mL (médiane [Q1 ; Q3]).
+isotrope par les organisateurs~\cite{simpson2019} : volume du cerveau \msdpCerveau{}\,mL (médiane [Q1 ; Q3]).
 
 \begin{table}[H]
 \centering\small
@@ -438,8 +442,10 @@ orientation \geoMsdLiverOrient{}.
 \label{fig:msdliver}
 \end{figure}
 \else
-Téléchargement en attente (29\,Go, après MSD BrainTumour). D'après la description du jeu : 131 scanners CT annotés
-(foie et tumeur, cas issus de LiTS) et 70 sans annotation.
+Téléchargement en attente, après MSD BrainTumour. D'après la documentation, non mesuré ici : une archive de 29\,Go,
+131 scanners CT annotés (foie et tumeur, cas issus de LiTS) et 70 sans annotation\footnote{Page du jeu sur
+\url{https://registry.opendata.aws/msd/} et \texttt{dataset.json} de la tâche, relevés le 22/12/2026 dans
+\texttt{docs/donnees.md} ; voir aussi~\cite{simpson2019}.}.
 \fi
 
 \textbf{Tâches visées.} Segmentation du foie et des tumeurs avec fenêtrage CT propre au foie (E1 sur MSD Liver, T22) ;
@@ -518,8 +524,10 @@ les réoriente tous en RAS (section~\ref{sec:pretraitement}).
 \label{fig:brats}
 \end{figure}
 \else
-Téléchargement en cours. BraTS 2021 n'est plus téléchargeable sur Synapse ; ses 1\,251 cas d'entraînement sont
-repris dans BraTS 2023 Adult Glioma (13,2\,Go, licence CC BY-NC 4.0, accord accepté). Quatre séquences IRM par cas
+Téléchargement en cours. BraTS 2021 n'est plus téléchargeable sur Synapse ; d'après la documentation, non mesuré
+ici, ses 1\,251 cas d'entraînement sont repris dans BraTS 2023 Adult Glioma (13,2\,Go, licence CC BY-NC 4.0, accord
+accepté)\footnote{Pages Synapse syn25829067 (BraTS 2021) et syn51156910 (BraTS 2023 Adult Glioma), lues le 22/12/2026,
+\texttt{docs/donnees.md} et \texttt{docs/brats2021-synapse.md}.}. Quatre séquences IRM par cas
 (T1, T1 avec injection, T2, FLAIR) et des masques à trois labels, à vérifier à l'arrivée.
 \fi
 
@@ -573,14 +581,14 @@ publiées. Préalable : la correspondance des sujets avec MSD BrainTumour (T19g)
 \end{itemize}
 \end{notions}
 
-Les découpages sont fixés une fois pour toutes, 70/15/15 \textbf{par patient} : un patient n'apparaît jamais
+Les découpages sont fixés une fois pour toutes, \splitProportions{} \textbf{par patient} : un patient n'apparaît jamais
 dans deux ensembles, ce qu'un test automatique vérifie.
 
 \begin{table}[H]
 \centering\small
 \tableSplits
 \caption{Découpages fixés (cas / patients). Un cas MSD compte comme un patient (pas d'identifiant publié) ;
-pour LIDC, 8 patients ont deux scanners et restent ensemble.}
+pour LIDC, \splitLidcPatientsPlusieursCas{} patients ont plusieurs scanners et restent ensemble.}
 \label{tab:splits}
 \end{table}
 
@@ -651,7 +659,7 @@ et suivi des essais ; il n'est pas encore la baseline de la phase 2. Il ne réé
 \begin{itemize}
 \item \textbf{Rééchantillonner les jeux CT seulement.} MSD Task01 et BraTS sont déjà à 1\,mm isotrope par leurs
   organisateurs~\cite{simpson2019,baid2021}\ifmsdliver{} ; MSD Liver va de \geoMsdLiverEpaisseurMin{} à
-  \geoMsdLiverEpaisseurMax{}\,mm entre coupes\fi\iflidc{}, LIDC de 0,6 à 5\,mm\fi.
+  \geoMsdLiverEpaisseurMax{}\,mm entre coupes\fi\iflidc{}, LIDC de \geoLidcEpaisseurMin{} à \geoLidcEpaisseurMax{}\,mm\fi.
 \item \textbf{La normalisation IRM par cas} efface les écarts d'échelle entre appareils, pas les écarts de contraste :
   le décalage entre centres reste à mesurer (section~\ref{sec:brats}).
 \item \textbf{Le tirage de patchs} à moitié sur la lésion compense le déséquilibre à l'entraînement ; il ne change
