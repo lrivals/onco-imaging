@@ -1,9 +1,11 @@
-"""Génère notebooks/colab_template.ipynb (T19b). Modifier ce fichier, pas le notebook :
+"""Génère notebooks/colab_template.ipynb (T19b) et notebooks/colab_nnunet.ipynb (L7, P3). Modifier ce
+fichier, pas les notebooks :
 
     .venv/bin/python tools/build_notebooks.py
 
-Les tests de tests/test_training.py vérifient que le notebook est à jour et l'exécutent en
-local deux fois sur le jeu synthétique (arrêt après une epoch, puis reprise).
+Les tests de tests/test_training.py vérifient que le gabarit est à jour et l'exécutent en
+local deux fois sur le jeu synthétique (arrêt après une epoch, puis reprise) ; tests/test_nnunet.py
+vérifie que le notebook nnU-Net est à jour.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import nbformat as nbf
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "notebooks" / "colab_template.ipynb"
+OUT_NNUNET = ROOT / "notebooks" / "colab_nnunet.ipynb"
 
 INTRO = """# Gabarit d'entraînement : PC ou Colab, avec reprise
 
@@ -163,7 +166,162 @@ print(runs[["run_id", "tags.mlflow.runName", "status"]].to_string(index=False))
 pd.DataFrame(summary["history"])'''
 
 
-def build() -> nbf.NotebookNode:
+NN_INTRO = """# nnU-Net v2 sur BraTS (P3) : PC ou Colab, avec reprise
+
+Prototype de recherche, **pas un outil de diagnostic**.
+
+Protocole P3 (docs/protocoles-experimentaux.md) : nnU-Net 3d_fullres sur le split de P1, comparé au 3D U-Net
+MONAI par le même code d'évaluation.
+
+1. **Préparation** : sur Colab, clone du dépôt (`REV`), installation des versions figées
+   (`requirements-nnunet.txt` : nnunetv2 2.9.2, torch 2.15.0), Drive monté, sorties précédentes restaurées
+   depuis `MyDrive/OncoImaging/runs/`, BraTS extrait sur le disque local par `drive_data.prepare_data`. En local :
+   rien n'est téléchargé ni installé.
+2. **Conversion et plan** : `onco.nnunet.convert` écrit `Dataset501_BraTS2021` (train + val du split dans
+   `imagesTr`, `test` et `test_externe` à part, liens symboliques), puis `nnUNetv2_plan_and_preprocess -c 3d_fullres`
+   et `splits_final.json` (un seul pli : train contre val). Le prétraitement est sur le disque local : il est
+   refait à chaque session, sauf s'il est complet.
+3. **Entraînement** : `nnUNetv2_train 501 3d_fullres 0` dans `experiments/<RUN>/nnUNet_results/`, copié sur le
+   Drive toutes les 10 min et à la fin. Relancer avec le même `RUN` reprend (`--c`) au dernier checkpoint de
+   nnU-Net (toutes les 50 epochs, et à l'arrêt propre).
+4. **Test** : `nnUNetv2_predict` (checkpoint final) sur `test` et `test_externe`, puis `scripts/evaluate.py run`
+   dans `experiments/<RUN>/eval/<split>/`, et `scripts/evaluate.py compare` contre le `per_case.csv` de P1.
+
+Paramètres (variables d'environnement `ONCO_*` ou valeurs ci-dessous) :
+
+| Paramètre | Défaut | Rôle |
+|---|---|---|
+| `SEED` | `0` | répétition 0, 1 ou 2, dans le nom du run (`nnunet-brats-s0`). nnU-Net n'expose pas de graine : les répétitions diffèrent par son aléa non fixé, pas par une graine choisie |
+| `EPOCHS` | aucun | variante courte annoncée avant la mesure : trainer existant `nnUNetTrainer_<n>epochs` (1, 2, 5, 10, 20, 50, 100, 250, 500, 750 ; défaut nnU-Net : 1000) ; ajoute `-e<n>` au nom du run |
+| `RUN` | `nnunet-brats[-e<n>]-s<SEED>` | dossier `experiments/<RUN>/` |
+| `NPROC` | `4` | processus du prétraitement (`-np`) |
+| `P1_RUN` | `brats-unet-s<SEED>` | run MONAI de P1 à comparer (`experiments/<P1_RUN>/eval/<split>/per_case.csv`) |
+| `REV` | `main` | branche ou commit cloné sur Colab |
+
+Sur Colab : Exécution > Modifier le type d'exécution > GPU, puis tout exécuter. Si l'installation remplace des
+paquets déjà importés (torch), redémarrer la session et relancer."""
+
+NN_SETUP = '''# Préparation : PC (local) ou Colab
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+SEED = int(os.environ.get("ONCO_SEED", "0"))
+EPOCHS = int(os.environ["ONCO_EPOCHS"]) if os.environ.get("ONCO_EPOCHS") else None
+RUN = os.environ.get("ONCO_RUN") or f"nnunet-brats{f'-e{EPOCHS}' if EPOCHS else ''}-s{SEED}"
+NPROC = int(os.environ.get("ONCO_NPROC", "4"))
+P1_RUN = os.environ.get("ONCO_P1_RUN", f"brats-unet-s{SEED}")
+REV = os.environ.get("ONCO_REV", "main")
+DRIVE_DIR = "/content/drive/MyDrive/OncoImaging"   # data/*.tar et runs/ ; None : pas de Drive
+REPO_URL = "https://github.com/lrivals/onco-imaging.git"
+COLAB = "google.colab" in sys.modules
+
+if COLAB:
+    ROOT = Path("/content/onco-imaging")
+    if not ROOT.exists():
+        subprocess.run(["git", "clone", "-q", REPO_URL, str(ROOT)], check=True)
+    subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin"], check=True)
+    remote_ref = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "-q", "--verify", f"origin/{REV}"],
+                                capture_output=True).returncode == 0
+    subprocess.run(["git", "-C", str(ROOT), "checkout", "-q", f"origin/{REV}" if remote_ref else REV],
+                   check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(ROOT),
+                    "-r", str(ROOT / "requirements-nnunet.txt")], check=True)
+else:
+    ROOT = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / ".git").exists())
+sys.path.insert(0, str(ROOT / "src"))
+os.chdir(ROOT)
+
+from onco import drive_data, nnunet  # noqa: E402
+from onco.paths import SPLITS_DIR, data_dir, load_config  # noqa: E402
+
+OUT = f"experiments/{RUN}"
+TRAINER = nnunet.trainer_name(EPOCHS)
+SPLIT_FILE = SPLITS_DIR / "brats2021.csv"
+# brut et prétraité sur le disque local (data/, hors git) ; résultats dans experiments/<RUN>/ (synchronisés)
+os.environ.update(nnunet.nnunet_env(data_dir() / "nnunet", results=ROOT / OUT / "nnUNet_results"))
+if COLAB and DRIVE_DIR:
+    drive_data.mount_drive()
+    drive_data.restore_outputs(OUT, drive_dir=DRIVE_DIR)
+    drive_data.restore_outputs(f"experiments/{P1_RUN}", drive_dir=DRIVE_DIR)
+    drive_data.prepare_data("brats2021", drive_dir=DRIVE_DIR)
+else:  # local : archive du Drive par rclone, jamais de téléchargement implicite
+    drive_data.prepare_data("brats2021", drive_dir=None, download=False)
+print(f"ROOT={ROOT}  RUN={RUN}  TRAINER={TRAINER}  COLAB={COLAB}")'''
+
+NN_CONVERT = '''# Conversion au format nnU-Net, plan et prétraitement 3d_fullres, pli unique (splits_final.json)
+import json
+from importlib.metadata import version
+
+
+def sh(*cmd):
+    """Commande nnU-Net (console de l'environnement du noyau) ou autre, arrêt à la première erreur."""
+    exe = Path(sys.executable).parent / str(cmd[0])
+    cmd = [str(exe) if exe.is_file() else str(cmd[0]), *map(str, cmd[1:])]
+    print("$ " + " ".join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+
+
+brats_root = data_dir() / load_config("data")["datasets"]["brats2021"]["root"]
+fold = nnunet.splits_final(SPLIT_FILE)[0]
+if nnunet.preprocessed_cases(os.environ["nnUNet_preprocessed"]) != set(fold["train"]) | set(fold["val"]):
+    nnunet.convert(SPLIT_FILE, brats_root, os.environ["nnUNet_raw"])
+    sh("nnUNetv2_plan_and_preprocess", "-d", nnunet.DATASET_ID, "-c", nnunet.CONFIGURATION, "-np", NPROC,
+       "--verify_dataset_integrity")
+else:
+    print("prétraitement complet : conversion et plan sautés")
+print(nnunet.write_splits_final(SPLIT_FILE, os.environ["nnUNet_preprocessed"]))
+Path(OUT).mkdir(parents=True, exist_ok=True)
+Path(OUT, "run.json").write_text(json.dumps({
+    "run": RUN, "seed": SEED, "trainer": TRAINER, "configuration": nnunet.CONFIGURATION, "fold": 0,
+    "split_digest": json.loads((Path(os.environ["nnUNet_raw"]) / nnunet.DATASET_NAME / "dataset.json")
+                               .read_text())["split_digest"],
+    "commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
+    "versions": {m: version(m) for m in ("nnunetv2", "torch", "torchvision")},
+}, indent=2) + "\\n")'''
+
+NN_TRAIN = '''# Entraînement, fold 0 = notre pli ; reprise (--c) si un checkpoint existe
+import torch
+
+DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+fold_dir = (Path(os.environ["nnUNet_results"]) / nnunet.DATASET_NAME
+            / f"{TRAINER}__nnUNetPlans__{nnunet.CONFIGURATION}" / "fold_0")
+final = fold_dir / "checkpoint_final.safetensors"
+if final.is_file():
+    print(f"{final} : entraînement déjà fini")
+else:
+    with drive_data.PeriodicSync(OUT, DRIVE_DIR if COLAB else None):
+        sh("nnUNetv2_train", nnunet.DATASET_ID, nnunet.CONFIGURATION, 0, "-tr", TRAINER, "-device", DEVICE,
+           *(["--c"] if any(fold_dir.glob("checkpoint_*")) else []))'''
+
+NN_PREDICT = '''# Test : nnUNetv2_predict sur test et test_externe, évaluation par scripts/evaluate.py (comme P1)
+raw = Path(os.environ["nnUNet_raw"]) / nnunet.DATASET_NAME
+if not final.is_file():
+    print("entraînement pas fini : test sauté (relancer avec le même RUN)")
+else:
+    with drive_data.PeriodicSync(OUT, DRIVE_DIR if COLAB else None):
+        for split, folder in nnunet.TEST_FOLDERS.items():
+            pred = Path(OUT) / "pred" / split
+            sh("nnUNetv2_predict", "-i", raw / folder, "-o", pred, "-d", nnunet.DATASET_ID,
+               "-c", nnunet.CONFIGURATION, "-f", 0, "-tr", TRAINER, "-device", DEVICE, "--continue_prediction")
+            missing = nnunet.missing_predictions(pred, SPLIT_FILE, split)
+            assert not missing, f"{split} : {len(missing)} prédictions absentes (ex. {missing[0]})"
+            sh(sys.executable, "scripts/evaluate.py", "run", "--dataset", "brats2021", "--split", split,
+               "--pred-dir", pred, "--out", Path(OUT) / "eval" / split)'''
+
+NN_COMPARE = '''# Écart apparié nnU-Net − U-Net MONAI (P1) sur les cas communs, par split
+for split in nnunet.TEST_FOLDERS:
+    a = Path("experiments") / P1_RUN / "eval" / split / "per_case.csv"
+    b = Path(OUT) / "eval" / split / "per_case.csv"
+    if a.is_file() and b.is_file():
+        print(f"--- {split} : {b} − {a}")
+        sh(sys.executable, "scripts/evaluate.py", "compare", a, b, "--out", Path(OUT) / "eval" / f"compare_{split}.csv")
+    else:
+        print(f"{split} : comparaison sautée ({a if not a.is_file() else b} absent)")'''
+
+
+def _notebook(cells) -> nbf.NotebookNode:
     nb = nbf.v4.new_notebook()
     nb.metadata.update({
         "kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
@@ -171,17 +329,25 @@ def build() -> nbf.NotebookNode:
         "accelerator": "GPU",
         "colab": {"provenance": [], "gpuType": "T4"},
     })
-    nb.cells = [nbf.v4.new_markdown_cell(INTRO), nbf.v4.new_code_cell(SETUP), nbf.v4.new_code_cell(CONFIG),
-                nbf.v4.new_code_cell(TRAIN), nbf.v4.new_code_cell(INFER), nbf.v4.new_code_cell(RESULTS)]
+    nb.cells = [nbf.v4.new_markdown_cell(cells[0]), *[nbf.v4.new_code_cell(c) for c in cells[1:]]]
     for i, cell in enumerate(nb.cells):
         cell["id"] = f"cell-{i}"
     return nb
 
 
+def build() -> nbf.NotebookNode:
+    return _notebook([INTRO, SETUP, CONFIG, TRAIN, INFER, RESULTS])
+
+
+def build_nnunet() -> nbf.NotebookNode:
+    return _notebook([NN_INTRO, NN_SETUP, NN_CONVERT, NN_TRAIN, NN_PREDICT, NN_COMPARE])
+
+
 def main() -> int:
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    nbf.write(build(), OUT)
-    print(f"écrit : {OUT.relative_to(ROOT)}")
+    for out, nb in ((OUT, build()), (OUT_NNUNET, build_nnunet())):
+        out.parent.mkdir(parents=True, exist_ok=True)
+        nbf.write(nb, out)
+        print(f"écrit : {out.relative_to(ROOT)}")
     return 0
 
 
