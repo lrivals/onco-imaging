@@ -18,7 +18,7 @@ Règles communes au projet :
 | MSD Task01 BrainTumour | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 7,6 Go | split fixé ; téléchargement en file de calcul |
 | MSD Task03 Liver | CC BY-SA 4.0 | libre, sans compte (miroir AWS) | 28,9 Go | split fixé ; téléchargement en file de calcul |
 | LIDC-IDRI | CC BY 3.0 | libre, sans compte (API TCIA) | 128 Go (CT seuls) | split fixé ; 2 séries sur 1 018 ; reste en file |
-| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | compte, jeton et équipe 2021 faits ; données 2021 archivées, accord du dossier BraTS 2023 à accepter (T11) |
+| BraTS 2021 | Synapse (voie retenue) : non commercial, remerciement et citations imposés ; TCIA : CC BY 4.0 | Synapse : compte + accord ; TCIA : libre, client IBM Aspera | ~13 Go (segmentation, Synapse) ; 142 Go (TCIA, deux tâches) | téléchargé le 22/12 (copie BraTS 2023 GLI, accord accepté), 1 251 cas vérifiés |
 | CAMELYON16 | CC0 1.0 | libre, sans compte (AWS) | ~900 Go | phase 4 (T45), rien de téléchargé |
 | CPTAC (ex. CPTAC-LUAD) | CC BY 4.0 (v13, images) | libre (TCIA) ; clinique sur PDC/GDC | LUAD : 45 Go radiologie, 431 Go lames | phase 4 (T40), rien de téléchargé |
 | Duke-Breast-Cancer-MRI | **CC BY-NC 4.0** | libre (TCIA) | 369 Go | priorité basse, rien de téléchargé |
@@ -37,7 +37,8 @@ Règles communes au projet :
   fichiers AppleDouble `._*` exclus, nombre de cas contrôlé contre `dataset.json`).
 - Task01 BrainTumour : 484 cas annotés + 266 sans label (`imagesTs`), IRM 4 canaux dans un NIfTI 4D
   (FLAIR, T1w, T1gd, T2w) ; labels 1 œdème, 2 tumeur non rehaussée, 3 tumeur rehaussée.
-  **Piège : ce ne sont pas les labels de BraTS** (BraTS 2021 : 1 nécrose, 2 œdème, 4 rehaussement) ;
+  **Piège : ce ne sont pas les labels de BraTS** (BraTS 2021 : 1 nécrose, 2 œdème, 4 rehaussement ;
+  copie BraTS 2023 utilisée ici : 1 nécrose, 2 œdème, 3 rehaussement) ;
   les régions WT/TC/ET se reconstruisent différemment (configs/data.yaml).
   **Piège : ces cas viennent de BraTS 2016-2017**, donc ils sont aussi dans BraTS 2021. Ne pas
   entraîner sur l'un et tester sur l'autre ; pour combiner les deux, il faudra une table de
@@ -70,7 +71,7 @@ Règles communes au projet :
 - pylidc 0.2.3 utilise des alias numpy retirés : `onco.data.lidc.load_pylidc` les lui fournit sans
   toucher au numpy global.
 
-## BraTS 2021 (accès en cours, T11)
+## BraTS 2021 (téléchargé le 22/12, copie BraTS 2023 GLI)
 
 Deux voies, mêmes images de segmentation :
 
@@ -156,7 +157,25 @@ Le script `scripts/download_brats.py` cherche dans le dossier de données BraTS 
 son contenu) l'archive d'entraînement GLI et la table de correspondance avec BraTS 2017, les
 télécharge avec contrôle MD5, puis chaque cas est vérifié (4 modalités et la segmentation,
 1 251 cas) avant le témoin `raw/brats2021/.complete`. Le jeton
-reste dans `~/.synapseConfig` (ou `SYNAPSE_AUTH_TOKEN`), jamais dans le dépôt.
+reste dans `~/.synapseConfig` (ou `SYNAPSE_AUTH_TOKEN`), jamais dans le dépôt. Une archive déjà
+téléchargée à la main se donne par `BRATS_ARCHIVE=<chemin>` ou se dépose dans `data/downloads/`.
+
+Contenu vérifié le 23/12 (archive et table téléchargées par Léonard, MD5 conformes à Synapse) :
+
+- Rangement : `data/raw/brats2021/ASNR-MICCAI-BraTS2023-GLI-Challenge-TrainingData/BraTS-GLI-xxxxx-000/`,
+  1 251 dossiers, chacun avec `BraTS-GLI-xxxxx-000-{t1n,t1c,t2w,t2f,seg}.nii.gz` (T1 natif, T1 injecté,
+  T2, FLAIR, segmentation). La table `BraTS2023_2017_GLI_Mapping.xlsx` est copiée à côté.
+- Géométrie et labels lus avec nibabel sur 3 segmentations (BraTS-GLI-00000, 00740, 01666) :
+  240 × 240 × 155, voxels de 1 mm, stockées en float32 ; valeurs 0, 1, 2, 3 (**1 nécrose, 2 œdème,
+  3 tumeur rehaussée : le label 4 de BraTS 2021 est renuméroté 3**). Le cas 01666 n'a pas de label 3.
+- Table de correspondance, une feuille, 1 255 lignes, colonnes `BraTS2023`, `BraTS2021`, `BraTS2020`,
+  `BraTS2019`, `BraTS2018`, `BraTS2017`, `Cohort Name (if publicly available)`,
+  `Site No (represents the originating institution)`, `Local ID ` (espace final dans le nom).
+  `BraTS2023` et `BraTS2021` sont remplies pour les 1 251 cas ; `BraTS2017` pour 285 (par exemple
+  `Brats17_TCIA_231_1`), `BraTS2020` pour 369. Les 4 lignes en plus sont des cas IvyGAP de BraTS 2020
+  absents de 2021. Cohortes : Private Collection 987, TCGA-GBM 102, TCGA-LGG 65, IvyGAP 34,
+  CPTAC-GBM 33, priorToBraTS2017 30, ACRIN-FMISO-Brain 4. La colonne `BraTS2017` aide la
+  correspondance avec MSD Brain (T19g), qui reprend les cas 2016-2017 sans leurs identifiants.
 
 ## CAMELYON16 (phase 4)
 
@@ -187,7 +206,7 @@ reste dans `~/.synapseConfig` (ou `SYNAPSE_AUTH_TOKEN`), jamais dans le dépôt.
 
 | Jeu | Ce qu'il faut | Qui |
 |---|---|---|
-| BraTS 2021 (Synapse, voie retenue) | compte Synapse, jeton personnel dans `~/.synapseConfig`, équipe « BraTS 2021 Participants Staging » (faits le 22/12) ; accord du dossier de données BraTS 2023 (CC BY-NC) | Léonard (T11) |
+| BraTS 2021 (Synapse, voie retenue) | compte Synapse, jeton personnel dans `~/.synapseConfig`, équipe « BraTS 2021 Participants Staging », accord du dossier de données BraTS 2023 (CC BY-NC) : faits le 22/12 | Léonard (T11, fait) |
 | BraTS 2021 (TCIA, voie écartée) | client IBM Aspera, téléchargement depuis le navigateur | — |
 | CPTAC, données génomiques contrôlées | demande dbGaP | non requis |
 | MSD, LIDC-IDRI, CAMELYON16, CPTAC images, Duke | rien (accès libre) | — |
