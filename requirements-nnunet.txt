@@ -1,0 +1,7 @@
+# nnU-Net v2 pour P3 (lot L7), en plus de requirements.txt (local) ou du paquet (Colab) :
+#   pip install -r requirements-nnunet.txt
+# torch reste en 2.15 pour MONAI (MONAI 1.6.2 ne s'importe pas avec torch 2.16) ; torchvision suit torch.
+# En local (CPU) : --extra-index-url https://download.pytorch.org/whl/cpu donne torch 2.15.0+cpu.
+nnunetv2==2.9.2
+torch==2.15.0
+torchvision==0.29.2

@@ -198,6 +198,28 @@ def excluded_cases(processed_dir: Path) -> dict[str, str]:
             out[row["case_id"]] = status
     return out
 
+AGREEMENT_LEVELS = (1, 2, 3, 4)  # vérités de P5 : nodules tracés par au moins k lecteurs
+
+
+def read_nodules(processed_dir: Path) -> pd.DataFrame:
+    """nodules.csv de scripts/convert_lidc.py (une ligne par nodule, `nodule` numéroté à partir de 0 par scan)."""
+    df = pd.read_csv(Path(processed_dir) / "nodules.csv")
+    missing = {"case_id", "nodule", "n_readers", "diameter_mm"} - set(df.columns)
+    if missing:
+        raise ValueError(f"nodules.csv : colonnes absentes {sorted(missing)}")
+    if df.duplicated(["case_id", "nodule"]).any():
+        raise ValueError("nodules.csv : (case_id, nodule) en double")
+    return df
+
+
+def case_nodules(nodules: pd.DataFrame, cid: str) -> pd.DataFrame:
+    """Nodules d'un cas, triés par `nodule`. La valeur d'instance du nodule n est n + 1 : `nodule_table` numérote
+    les groupes de `cluster_annotations` à partir de 0, `consensus_nodules` parcourt les mêmes groupes dans le même
+    ordre (`MIN_READERS` = 1 n'en écarte aucun) et `place_nodules` écrit n + 1. Un nodule absent du volume (masque
+    vide ou recouvert par un voisin, `place_nodules` n'écrase pas) a 0 voxel."""
+    return nodules[nodules["case_id"] == cid].sort_values("nodule").reset_index(drop=True)
+
+
 def consensus_nodules(scan, pl=None, clevel: float = CONSENSUS) -> list[tuple[np.ndarray, tuple]]:
     """Masques de consensus (≥ `clevel` des lecteurs) des nodules d'un scan pylidc."""
     pl = pl or load_pylidc()
