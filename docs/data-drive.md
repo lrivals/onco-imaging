@@ -43,7 +43,7 @@ ls -l data_archives/                # doivent être identiques ; data_archives/ 
 | msd_liver | 28,9 Go (tar MSD) | `raw/msd/Task03_Liver/.complete` | jamais (décision T19e, 22/12/2026) | dépasse la place libre (23 Go) ; sur Colab, `prepare_data` le télécharge directement depuis le miroir AWS de MSD (`download`, MD5 vérifié) |
 | lidc | ~50 Go estimés (NIfTI) | `processed/lidc/.complete` | non, pas d'archive (décision T19e, 22/12/2026) | LIDC reste hors Colab pour l'instant ; le lieu d'entraînement sera choisi en phase 2 |
 | lidc_dicom | 128 Go (DICOM) | `raw/lidc/.complete` | jamais | reste sur le PC, source de `lidc` |
-| brats2021 | 13,2 Go (zip BraTS 2023 GLI) | `raw/brats2021/.complete` | non | présent sur le PC depuis le 22/12 ; 14 Go libres sur le Drive au 23/12 : ne pas l'envoyer sans décision (place) |
+| brats2021 | 13,2 Go (zip BraTS 2023 GLI) | `raw/brats2021/.complete` | 23/12/2026 | `brats2021.tar` : 13 401 466 880 octets sur le Drive (relu le 26/12) ; feu vert de Léonard le 23/12 |
 
 Tailles par `du -shL data/<racine>` une fois les jeux là ; estimation LIDC extrapolée de 2 scanners
 convertis. Après un envoi, noter la date dans « Sur le Drive ». Vérifier la place avec
