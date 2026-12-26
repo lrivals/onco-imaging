@@ -53,6 +53,8 @@ Lots L1, L3 et L4 de [protocoles-experimentaux.md](protocoles-experimentaux.md) 
 (118 seconds examens `-001`) : le split de L2 (T19g) les garde avec leur patient. L2 fait le 23/12 (branche
 `phase-2-l2`) : correspondance MSD Brain ↔ BraTS et split BraTS, voir
 [correspondance-msd-brats.md](correspondance-msd-brats.md).
+Code de L7 (nnU-Net : `onco.nnunet`, `scripts/nnunet_brats.py`, `notebooks/colab_nnunet.ipynb`) et de L9 (FROC
+LIDC : `onco.froc`, `scripts/evaluate_lidc.py`) fusionné le 23/12, vérifié sur des cas synthétiques seulement.
 
 | Id | Tâche | Qui | Taille |
 |---|---|---|---|

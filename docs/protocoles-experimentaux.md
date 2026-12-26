@@ -79,17 +79,16 @@ entraînements 3D sur Colab.
 **En cours ou à faire** :
 
 - T19f, session Colab réelle : attend Léonard.
-- Pas de chargeur BraTS dans `onco.training.loop`. Défaut relevé : `configs/data.yaml` décrit encore BraTS avec les
-  labels 2021 (4 = rehaussement, `root: raw/brats2021`), alors que la copie téléchargée code le rehaussement 3
-  (`scripts/brats_stats.py` le gère, la config non).
-- Pas encore d'évaluation : la boucle ne calcule qu'un Dice par label (`DiceMetric`), sans HD95, régions BraTS,
-  sensibilité par lésion ni intervalle de confiance.
+- Chargeur BraTS (L1), évaluation (L3), configuration et inférence (L4) faits le 23/12.
+- Code de L7 et de L9 fait le 23/12, vérifié sur des cas synthétiques seulement :
+  - L7 (nnU-Net, P3) : `onco.nnunet`, `scripts/nnunet_brats.py`, `notebooks/colab_nnunet.ipynb`. L'epoch sur Colab
+    demandée par le critère de fin reste à faire.
+  - L9 (FROC LIDC, P5) : `onco.froc`, `scripts/evaluate_lidc.py`. Aucune mesure réelle : les images LIDC manquent.
 
 **Bloqué** :
 
 - LIDC : 2 séries DICOM sur 1 018 ; le téléchargement (~128 Go) est à relancer par Léonard.
-- BraTS sur Colab : l'archive (13,2 Go) n'est pas encore sur le Drive ; elle y ira, l'envoi attend le feu vert de
-  Léonard (décision 2).
+- Entraînements P1 à P3 : attendent une session Colab avec GPU. L'archive BraTS est sur le Drive depuis le 23/12.
 
 ## 3. Les données face aux questions
 
@@ -97,7 +96,7 @@ entraînements 3D sur Colab.
 
 | Jeu | Usage prévu | État | Licence | Taille, classes, déséquilibre | Découpage, fuites | Écart avec la littérature |
 |---|---|---|---|---|---|---|
-| BraTS 2021 (copie BraTS 2023 GLI) | P1, P2, P3, P4 (source), P6 | en local, pas sur le Drive | Synapse, CC BY-NC 4.0 : non commercial, remerciement et citations imposés | 1 251 cas, 4 séquences IRM, 240×240×155 à 1 mm, en **LPS** (MSD est en RAS). WT médiane 89,3 mL (1 voxel sur 100) ; TC absent dans 6 cas ; **ET absent dans 33 cas**, 1 voxel sur 496 (`chiffres.json` de `dataset_figures.py`) | split fixé 608/131/130 patients + 382 cas du centre 18 en `test_externe`, aligné sur MSD Brain pour 262 patients (T19g). **23 centres** : 511 cas au centre 1, 382 au centre 18, 4 au plus petit. **Le centre 18 n'a aucun cas dans une édition antérieure (2017-2020)**, donc aucun dans MSD Brain (`cas_anterieurs_par_site`) | littérature : CV 5 plis sur 1 251 cas, ou test caché du challenge ; ici, split fixe. Pas comparable au chiffre près |
+| BraTS 2021 (copie BraTS 2023 GLI) | P1, P2, P3, P4 (source), P6 | en local et sur le Drive (23/12) | Synapse, CC BY-NC 4.0 : non commercial, remerciement et citations imposés | 1 251 cas, 4 séquences IRM, 240×240×155 à 1 mm, en **LPS** (MSD est en RAS). WT médiane 89,3 mL (1 voxel sur 100) ; TC absent dans 6 cas ; **ET absent dans 33 cas**, 1 voxel sur 496 (`chiffres.json` de `dataset_figures.py`) | split fixé 608/131/130 patients + 382 cas du centre 18 en `test_externe`, aligné sur MSD Brain pour 262 patients (T19g). **23 centres** : 511 cas au centre 1, 382 au centre 18, 4 au plus petit. **Le centre 18 n'a aucun cas dans une édition antérieure (2017-2020)**, donc aucun dans MSD Brain (`cas_anterieurs_par_site`) | littérature : CV 5 plis sur 1 251 cas, ou test caché du challenge ; ici, split fixe. Pas comparable au chiffre près |
 | MSD Task01 BrainTumour | aucun usage seul, car c'est un sous-ensemble de BraTS | en local et sur le Drive | CC BY-SA 4.0 | 484 cas ; ET absent dans 12 ; labels **différents de BraTS** (1 œdème, 2 non rehaussé, 3 rehaussé) | split fixé 339/73/72. **Patients repris de BraTS 2016-2017** : fuite si l'on entraîne sur l'un et teste sur l'autre. **Plusieurs examens d'un même sujet**, 59 sujets sur plusieurs ensembles (T19g) | nnU-Net donne des Dice par label MSD (œdème, non rehaussé, rehaussé), pas par région WT/TC/ET |
 | MSD Task03 Liver | P4 (cible), P6 | en local ; téléchargé directement sur Colab | CC BY-SA 4.0 | 131 cas CT, 74 à 987 coupes, coupe de 0,7 à 5 mm. **Tumeur absente dans 13 cas**, 1 voxel sur 4 345 en médiane (`docs/stats/msd_liver.md`) | split fixé 92/20/19. **Test de 19 patients** : intervalles larges. Ce sont les 131 cas d'entraînement de LiTS | nnU-Net : CV 5 plis sur 131 cas ; LiTS : test caché de 70 cas (les 70 cas MSD sans label) |
 | LIDC-IDRI | P5 | **2 scanners sur 1 018** ; à télécharger par Léonard ; hors Colab (décision T19e) | CC BY 3.0 | 1 018 scans, 2 651 nodules ; diamètre médian 7,8 mm ; 135 scans sans nodule ; **29 % des nodules tracés par un seul lecteur** (`docs/stats/lidc.md`) | split fixé 708/151/151 patients ; **8 patients à deux scanners** gardés ensemble | les bancs dérivés (LUNA16, par exemple) filtrent nodules et lecteurs autrement : vérité terrain à fixer avant de comparer |
@@ -313,8 +312,8 @@ Léonard : aucun agent n'ouvre Colab.
 | L10 | Encodeur partagé (P6) | L4, L8 | têtes par cancer, lots alternés | une passe sur deux jeux synthétiques | critères de P6 | L @ia, L @toi | L6, L7, L8 |
 
 Avancement au 23/12 : les décisions de la section 6 sont prises ; L1, L3 et L4 sont faits, L2 aussi (split BraTS
-fixé, empreinte `1b28ea7e29d5f8f6`). L5 attend le feu vert pour l'envoi de l'archive BraTS sur le Drive ; L6 et la
-suite attendent L5.
+fixé, empreinte `1b28ea7e29d5f8f6`). L'archive BraTS de L5 est sur le Drive depuis le 23/12 ; il reste la session
+Colab. L6 et la suite attendent L5.
 
 ## 6. Décisions prises le 23/12
 
@@ -324,8 +323,8 @@ suite attendent L5.
    possible sans nouvelles données ; elle retire environ 31 % des cas de l'entraînement. Option écartée : tout BraTS
    en 70/15/15, sans test externe.
 2. **BraTS arrive sur Colab par le Drive**, comme MSD Brain : aucun jeton sur Colab, et la licence reste respectée
-   (dossier privé). L'archive (13,2 Go) tient dans la place libre sans rien effacer ; son envoi attend le feu vert de
-   Léonard. Option écartée : téléchargement Synapse à chaque session.
+   (dossier privé). L'archive (13,2 Go) tient dans la place libre sans rien effacer ; envoyée le 23/12 sur
+   feu vert de Léonard. Option écartée : téléchargement Synapse à chaque session.
 3. **GPU de la phase 2 : Colab payant d'emblée.** Tous les protocoles gardent 3 graines, nnU-Net compris. Les 2
    premiers epochs de P1 sont quand même mesurés (temps, mémoire), pour fixer la taille des patchs et corriger les
    coûts estimés ci-dessus. Option écartée : Colab gratuit d'abord. La tâche T04 est close.
