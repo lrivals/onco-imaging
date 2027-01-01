@@ -1,0 +1,19 @@
+{\footnotesize
+\begin{longtable}{L{3.3cm}L{3.9cm}L{4.6cm}L{3.7cm}}
+\caption{Valeurs de la littérature, telles que les donne le document des protocoles. Aucune ne vient de ce projet et aucune n'est comparable au chiffre près.}\label{tab:litterature}\\
+\toprule
+\textbf{Mesure} & \textbf{Valeur publiée} & \textbf{Article} & \textbf{Usage, écart} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Mesure} & \textbf{Valeur publiée} & \textbf{Article} & \textbf{Usage, écart} \\
+\midrule\endhead
+\bottomrule\endfoot
+BraTS 2021, Dice moyen & nnU-Net 91{,}24\,\% ; Swin UNETR 90{,}68\,\% & Isensee et al., 2024 (arXiv:2404.09556), tableau 1 & P1, P3 : CV 5 plis, pas un split fixe \\
+BraTS 2021, Dice moyen & Swin UNETR 0{,}913 ; nnU-Net 0{,}908 & Hatamizadeh et al., 2022 (arXiv:2201.01266), tableau 2 & P1, P3 : CV 5 plis, sans écart-type \\
+MSD Liver, Dice tumeur & nnU-Net 0{,}637 & Isensee et al., 2019 (arXiv:1904.08128), tableau F.6 & P4 : autres plis, aucun transfert \\
+LiTS, accord entre lecteurs & Dice médian 70{,}2\,\% & Bilic et al. (arXiv:1901.04056), §4.3.1, 15 CT & P4 : borne ce qu'un écart veut dire \\
+BraTS 2019, AURC $\times$ 100 & ensemble 10{,}5 ; réseau seul 20{,}1 & Zenk et al., 2024 (arXiv:2406.03323) & P2 : autre édition, autre décalage, 5 membres \\
+Préentraînement sur CT & +4{,}42\,\% de Dice en moyenne & Wu et al., 2024 (arXiv:2410.09890) & P4 : moyenne de 24 tâches, sans détail par cancer \\
+Nodules pulmonaires & 2 études sur 9 avec validation externe & Gao et al., 2025 (Eur. Radiol.) & P1, P2 : motive le test externe \\
+\end{longtable}
+\vspace{-0.8em}\source{docs/protocoles-experimentaux.md, sections 1 et 4}\par}

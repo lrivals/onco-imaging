@@ -1,0 +1,23 @@
+{\small
+\begin{longtable}{lrr}
+\caption{Essai L4 : ce que la chaîne d'évaluation écrit pour un modèle presque non entraîné (2 epochs, 4 cas). \textbf{Vérification de la chaîne, pas un résultat.} Les deux colonnes portent des noms de dossier : les 8 cas viennent tous du centre 18.}\label{tab:evaluation}\\
+\toprule
+\textbf{Sortie de l'évaluation} & \textbf{Dossier « test »} & \textbf{Dossier « test externe »} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Sortie de l'évaluation} & \textbf{Dossier « test »} & \textbf{Dossier « test externe »} \\
+\midrule\endhead
+\bottomrule\endfoot
+Dice moyen des trois régions & 0{,}019 & 0{,}018 \\
+Dice WT & 0{,}042 & 0{,}040 \\
+Dice TC & 0{,}015 & 0{,}012 \\
+Dice ET & 0{,}0005 & 0{,}0039 \\
+HD95 WT (mm) & 142 & 131 \\
+sensibilité par lésion, WT & 1{,}00 & 1{,}00 \\
+faux positifs par cas, WT & 5\,963 & 7\,072 \\
+volume WT de la vérité (mL, médiane) & 87 & 116 \\
+volume WT prédit (mL, médiane) & 4\,565 & 4\,661 \\
+ECE & 0{,}24 & 0{,}23 \\
+Brier & 0{,}75 & 0{,}76 \\
+\end{longtable}
+\vspace{-0.8em}\source{experiments/essai-brats-l4/eval/*/summary.json et per_case.csv (hors git)}\par}

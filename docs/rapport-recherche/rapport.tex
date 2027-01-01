@@ -1,0 +1,657 @@
+\input{preambule}
+\input{genere/macros}
+\renewcommand{\titrecourt}{IA oncologie, imagerie médicale : rapport de recherche}
+\newcommand{\amesurer}{\textcolor{soft}{\textit{à mesurer}}}
+\newcommand{\fait}{\textcolor{oui}{\textbf{fait}}}
+\newcommand{\partiel}{\textcolor{incertain}{\textbf{en partie}}}
+\newcommand{\afaire}{\textcolor{soft}{\textbf{à faire}}}
+
+\begin{document}
+\begin{titlepage}
+\vspace*{3.5cm}
+{\color{accent}\rule{\linewidth}{1.5pt}}\par\vspace{0.8em}
+{\Huge\bfseries IA oncologie, imagerie médicale\par}\vspace{0.6em}
+{\Large Segmenter des tumeurs en 3D, et savoir ce que la mesure vaut\par}\vspace{0.8em}
+{\color{accent}\rule{\linewidth}{1.5pt}}\par\vspace{1.5em}
+{\large Rapport de recherche \hfill \today\par}\vspace{2.5em}
+\begin{attention}[Aucun modèle n'est encore entraîné]
+Ce rapport décrit les données, les hypothèses et les protocoles. Il ne contient aucun résultat de modèle : les seules
+exécutions faites à ce jour sont des essais de chaîne sur 4 cas par ensemble.
+\end{attention}
+\begin{attention}[Ce n'est pas un outil de diagnostic]
+Le prototype ne sert ni à poser un diagnostic ni à décider d'un traitement. Un usage clinique demanderait une
+validation prospective (sur de nouveaux patients, suivis dans le temps), une étude des biais et un cadre réglementaire.
+\end{attention}
+\end{titlepage}
+
+{\small\setlength{\parskip}{0pt}\tableofcontents}
+\newpage
+
+% ------------------------------------------------------------------
+\section{Résumé}
+
+\textbf{Question.} Un modèle de \emph{deep learning} peut-il délimiter des tumeurs sur des images 3D, garder sa qualité
+sur un hôpital qu'il n'a jamais vu, et servir de base à d'autres cancers ? Le projet commence par les tumeurs du cerveau
+en IRM (jeu BraTS), puis passe au foie et au poumon en scanner.
+
+\textbf{Réponse actuelle : aucune.} \textbf{Aucun vrai entraînement n'existe encore.} Trois essais ont tourné, sur 4 cas
+par ensemble, pendant 1 ou 2 passages sur les données, sur un processeur ordinaire. Leurs scores sont proches de zéro
+(\diceTdixNeuf{} et \diceLun{} de Dice en validation, sur une échelle de 0 à 1). C'est normal et cela ne mesure pas un
+modèle : ces essais montrent seulement que la chaîne va du fichier d'image au tableau de scores.
+
+\textbf{Ce qui est acquis.}
+\begin{itemize}[nosep]
+\item \textbf{Les données de trois jeux sur quatre} sont là et vérifiées : BraTS (\bratsCas{} cas), MSD Brain
+  (\msdBrainCas{}) et MSD Liver (\foieCas{}). Pour LIDC (poumon), \lidcImages{} scanners sur \lidcScans{} seulement.
+\item \textbf{Un test externe réel} : les \bratsExterne{} cas d'un seul hôpital, le « centre 18 », sont mis de côté, soit
+  \bratsExternePart{} de BraTS. Aucun patient commun avec MSD Brain n'y a été trouvé.
+\item \textbf{Une fuite trouvée avant d'entraîner} : \fuiteLiesPart{} des cas de MSD Brain sont reliés à des patients de
+  BraTS. Un modèle entraîné sur l'un et testé sur l'autre aurait eu un score trompeur.
+\item \textbf{Six protocoles, P1 à P6}, avec leurs critères de succès et d'arrêt fixés le 23/12/2026, avant tout vrai
+  entraînement.
+\item \textbf{Le code des lots L1 à L4, L7 et L9}, testé. L7 et L9 ne l'ont été que sur des cas synthétiques.
+\end{itemize}
+
+\textbf{Verdict des hypothèses} : toutes « pas encore testées » (tableau~\ref{tab:hypotheses}).
+
+\textbf{Ce qui manque.} Une session Google Colab avec carte graphique, lancée par le responsable : P1, puis P2 à P4 et P6
+en dépendent. Pour P5, le téléchargement de LIDC (environ 128 Go) et un lieu de calcul.
+
+\begin{aretenir}[À surveiller au premier entraînement]
+Les \essaisCasCentre{} cas BraTS des essais de chaîne viennent tous du centre 18, c'est-à-dire du futur test externe. Aucun document ne note de réglage
+tiré de ces essais. Leurs poids ne doivent pas servir de point de départ à P1
+(section~\ref{sec:essais}).
+\end{aretenir}
+
+% ------------------------------------------------------------------
+\section{Contexte et vocabulaire}
+
+\subsection{Le besoin clinique}
+Le glioblastome est la tumeur maligne primitive du cerveau la plus fréquente et la plus agressive chez l'adulte. Son
+pronostic est très mauvais ; le traitement courant associe chirurgie, radiothérapie et chimiothérapie (page du défi BraTS
+2021, recopiée dans \nolinkurl{docs/brats2021-synapse.md}). Son aspect varie beaucoup d'un patient à l'autre. Délimiter
+la tumeur sur l'image donne son volume, sa forme et sa position.
+
+Le projet sépare deux niveaux à ne pas confondre :
+\begin{itemize}[nosep]
+\item \textbf{l'analyse de l'image} : taille, volume, forme, atteinte des tissus voisins. C'est l'objet des protocoles
+  P1 à P6 ;
+\item \textbf{la stadification} : le stade d'un cancer se décrit par T (tumeur), N (ganglions) et M (métastases), puis un
+  stade de I à IV. L'image seule ne suffit pas, il faut des données cliniques. Aucun jeu présent n'a de stade : ce
+  volet attend un audit des données (tâche T40).
+\end{itemize}
+
+\subsection{Les mots du rapport}
+\begin{definition}{Images et tumeurs}
+\begin{description}[nosep,style=nextline,leftmargin=0.6cm]
+\item[IRM, scanner (CT)] deux façons de produire une image 3D du corps. L'intensité d'une IRM n'a pas d'unité fixe ; celle
+  d'un scanner se lit en unités Hounsfield (HU), qui suivent la densité des tissus.
+\item[Voxel, cas] voxel : le « pixel » d'un volume 3D. Cas : un examen annoté. Un patient peut avoir plusieurs cas.
+\item[FLAIR, T1, T1 injecté, T2] les quatre séquences IRM de BraTS : quatre images du même cerveau, à contrastes
+  différents. Le modèle les reçoit ensemble, comme les trois couleurs d'une photo.
+\item[Segmentation] donner une classe à chaque voxel (fond, œdème, tumeur...). Le résultat est un \emph{masque}.
+\item[WT, TC, ET] les trois régions notées dans BraTS. ET (\emph{enhancing tumor}) : partie rehaussée par le produit de
+  contraste. TC (\emph{tumor core}) : cœur, soit ET et nécrose. WT (\emph{whole tumor}) : TC et œdème.
+\item[Nodule] petite masse dans le poumon, bénigne ou non.
+\end{description}
+\end{definition}
+
+\begin{definition}{Modèles}
+\begin{description}[nosep,style=nextline,leftmargin=0.6cm]
+\item[3D U-Net] réseau de référence en segmentation : une partie qui résume l'image (l'\emph{encodeur}), une qui
+  redessine le masque (le \emph{décodeur}). Ici, la version de la bibliothèque MONAI.
+\item[nnU-Net] un U-Net dont les réglages se calculent automatiquement à partir du jeu de données.
+\item[Swin UNETR] variante dont l'encodeur est un \emph{Transformer}. Citée pour comparaison, non prévue dans P1 à P6.
+\item[Transfert, encodeur partagé] transfert : partir des poids appris sur un problème pour en apprendre un autre. Encodeur
+  partagé : un seul encodeur pour plusieurs cancers, avec une sortie (\emph{tête}) par cancer.
+\item[Epoch, patch, graine] epoch : un passage sur les données d'entraînement. Patch : petit cube tiré du volume, car le
+  volume entier ne tient pas en mémoire. Graine : nombre qui fixe le hasard d'un entraînement ; en répéter trois montre
+  de combien le résultat bouge tout seul.
+\end{description}
+\end{definition}
+
+\begin{definition}{Évaluation}
+\begin{description}[nosep,style=nextline,leftmargin=0.6cm]
+\item[Entraînement, validation, test] le modèle apprend sur le premier ensemble, se règle sur le deuxième et se mesure
+  une seule fois sur le troisième. Test externe : test sur un établissement jamais vu.
+\item[Fuite] un même patient à la fois dans l'entraînement et le test. Le score monte sans que le modèle soit meilleur.
+\item[CV 5 plis] validation croisée : on découpe en 5 parts et chacune sert de test à son tour.
+\item[Intervalle à 95\,\% par bootstrap] on retire au hasard, avec remise, des cas du test, \pUnBoot{} fois ; l'intervalle
+  contient 95\,\% des moyennes obtenues. \emph{Apparié} : les deux modèles sont comparés sur les mêmes cas.
+\end{description}
+\end{definition}
+Les métriques (Dice, HD95, ECE, AURC, FROC) sont expliquées en section~\ref{sec:metriques}.
+
+\subsection{Ce que la littérature laisse ouvert}
+Le document des protocoles tire dix constats des articles lus. Cinq idées orientent directement le projet :
+\begin{enumerate}[nosep]
+\item à protocole égal, un U-Net bien réglé reste la référence ;
+\item les écarts publiés sont souvent plus petits que leur incertitude, qui n'est pas donnée ;
+\item la validation sur un centre non vu est rare ;
+\item le Dice moyen juge mal les petites lésions, et la calibration des segmentations 3D de tumeurs n'est presque
+  jamais mesurée ;
+\item le transfert d'un encodeur 3D entre IRM et scanner n'est pas démontré.
+\end{enumerate}
+\input{genere/litterature}
+
+% ------------------------------------------------------------------
+\section{Étapes du projet}
+
+\begin{longtable}{L{2cm}L{9.6cm}L{4.1cm}}
+\caption{Chronologie. Tout ce qui est passé tient en cinq jours.}\label{tab:etapes}\\
+\toprule\textbf{Date} & \textbf{Étape} & \textbf{Trace}\\\midrule\endfirsthead
+\toprule\textbf{Date} & \textbf{Étape} & \textbf{Trace}\\\midrule\endhead
+\bottomrule\endfoot
+22/12/2026 & Cadrage, plan des tâches, environnement figé, lecture des licences & tâches T10, T12\\
+22/12/2026 & Découpages par patient, conversion des scanners, statistiques, modèle de notebook avec reprise & T16 à T19b, PR \#1\\
+22/12/2026 & Accord BraTS 2023 accepté ; BraTS, MSD Brain et MSD Liver téléchargés et vérifiés ; LIDC arrêté à
+\lidcImages{} séries & T11, T13 à T15\\
+23/12/2026 & Essai de chaîne sur MSD Brain & T19d\\
+23/12/2026 & \textbf{Protocoles P1 à P6 écrits, quatre décisions prises} & PR \#7\\
+23/12/2026 & Chargeur BraTS (L1), évaluation (L3), configuration et inférence (L4) ; deux essais de chaîne & PR \#8\\
+23/12/2026 & Correspondance MSD Brain et BraTS, découpage BraTS fixé (L2) & T19g, PR \#9 et \#10\\
+23/12/2026 & Archive BraTS copiée sur le Drive privé ; code nnU-Net (L7) et détection de nodules (L9) & docs/data-drive.md, PR \#11\\
+26/12/2026 & Mise à jour des documents. Aucun entraînement depuis & PR \#12\\\midrule
+à venir & Session Colab réelle, puis P1 à trois graines & T19f, L5, L6\\
+\end{longtable}
+\vspace{-0.8em}\source{historique git, docs/taches.md, docs/rapports/phase-1.md}
+
+Le cadrage prévoit cinq phases sur douze semaines : données, segmentation, généralisation entre cancers, multimodalité et
+stade, évaluation. La phase 1 est faite, sauf LIDC et la session Colab. La phase 2 a une grande part de son code, pas ses
+mesures.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.5cm]
+\node[boite,text width=2.5cm] (a) {Fichiers bruts\\(IRM, CT)};
+\node[boite,text width=2.7cm,right=of a] (b) {Conversion,\\même orientation};
+\node[boite,text width=2.7cm,right=of b] (c) {Découpage\\par patient};
+\node[boite,text width=2.9cm,right=of c] (d) {Normalisation,\\tirage de patchs};
+\node[boite,text width=2.9cm,below=1.1cm of d] (e) {Entraînement\\3D U-Net, nnU-Net};
+\node[boite,text width=2.7cm,left=of e] (f) {Inférence sur\\volume entier};
+\node[boite,text width=2.7cm,left=of f] (g) {Scores par cas\\et par région};
+\node[boite,text width=2.5cm,left=of g] (h) {Moyennes et\\intervalles};
+\draw[fleche] (a)--(b); \draw[fleche] (b)--(c); \draw[fleche] (c)--(d); \draw[fleche] (d)--(e);
+\draw[fleche] (e)--(f); \draw[fleche] (f)--(g); \draw[fleche] (g)--(h);
+\end{tikzpicture}
+\caption{La chaîne de traitement. L'essai L4 l'a parcourue en entier avec un 3D U-Net réduit ; rien n'a encore tourné
+avec nnU-Net.}\label{fig:chaine}
+\end{figure}
+
+% ------------------------------------------------------------------
+\section{Hypothèses}\label{sec:hypotheses}
+
+Les critères du tableau~\ref{tab:hypotheses} ont été écrits le 23/12/2026, avant tout vrai entraînement. Seul l'essai de
+chaîne T19d (1 epoch, 4 cas) les précède, et le document dit qu'il ne mesure rien. L'historique git montre que les critères n'ont
+pas changé depuis. Ils ne se modifient pas après coup : un changement se note comme un écart au protocole. Une différence n'est dite « démontrée » que
+si son intervalle à 95\,\% ne contient pas zéro.
+
+\begin{landscape}
+{\footnotesize
+\begin{longtable}{L{0.8cm}L{5.4cm}L{5.2cm}L{6.6cm}L{1.7cm}L{2.2cm}}
+\caption{Hypothèses, tests et critères fixés avant la mesure.}\label{tab:hypotheses}\\
+\toprule\textbf{Id} & \textbf{Hypothèse} & \textbf{Test} & \textbf{Critère fixé avant la mesure} & \textbf{Résultat} & \textbf{Verdict}\\\midrule\endfirsthead
+\toprule\textbf{Id} & \textbf{Hypothèse} & \textbf{Test} & \textbf{Critère fixé avant la mesure} & \textbf{Résultat} & \textbf{Verdict}\\\midrule\endhead
+\bottomrule\endfoot
+H1a & Sur un centre jamais vu, le 3D U-Net perd moins de 0,03 de Dice WT. & P1 : test interne (\bratsTest{} cas) contre
+centre 18 (\bratsExterne{} cas), 3 graines & Question tranchée si l'intervalle de l'écart fait moins de 0,04 de large.
+Chaîne validée si le Dice moyen interne atteint 0,85 & \amesurer & \pastestee\\
+H1b & La perte est plus forte sur ET et sur les lésions de moins de 1 mL. & P1 : Dice par région, sensibilité par classe
+de volume & Aucun seuil écrit pour cette partie & \amesurer & \pastestee\\
+H2a & Trois modèles ensemble sont mieux calibrés qu'un seul. & P2 : ECE, mêmes cas & L'ensemble baisse l'ECE en interne et
+au centre 18, intervalle sans 0 & \amesurer & \pastestee\\
+H2b & L'accord entre les modèles repère mieux les échecs que l'entropie (l'hésitation du modèle, voxel par voxel). & P2 :
+AURC des deux scores & Aucun seuil pour l'AURC. Critère voisin : le seuil de refus réglé sur la validation garde au moins
+85\,\% des cas au centre 18 & \amesurer & \pastestee\\
+H3 & nnU-Net dépasse le U-Net MONAI d'au moins 0,01 de Dice moyen. & P3 : même découpage, 3 graines chacun & Gain d'au
+moins 0,01, intervalle sans 0 : nnU-Net devient la base. Sinon le U-Net MONAI le reste & \amesurer & \pastestee\\
+H4a & Avec 25\,\% des cas, partir de l'encodeur BraTS gagne au moins 0,02 de Dice sur la tumeur du foie. & P4 : départ
+BraTS contre départ de zéro, CV 5 plis sur \foieTrainVal{} cas & Gain d'au moins 0,02 à 25\,\%, intervalle sans 0 &
+\amesurer & \pastestee\\
+H4b & Avec 100\,\% des cas, le gain est nul ou faible. & P4 : même comparaison & « Faible » n'est pas chiffré & \amesurer &
+\pastestee\\
+H5 & La sensibilité mesurée monte quand on exige l'accord de plus de radiologues. & P5 : un même modèle, vérité à 1, 2 ou
+3 lecteurs & Écart de sensibilité à 2 faux positifs par scan entre 1 et 3 lecteurs, publié avec son intervalle. Aucune
+taille minimale & \amesurer & \pastestee\\
+H6 & Un encodeur partagé ne fait pas moins bien que les spécialistes. & P6 : même nombre de pas par tâche, 3 graines &
+Borne basse de l'écart au-dessus de $-$0,01 pour chaque tâche & \amesurer & \pastestee\\
+\end{longtable}
+\vspace{-0.8em}\source{docs/protocoles-experimentaux.md, section 4}\par}
+\end{landscape}
+
+\subsection{Pourquoi ces hypothèses}
+\begin{description}[style=nextline,leftmargin=0.6cm]
+\item[H1, centre non vu] La validation externe est rare dans les études lues, et un score global peut cacher un sous-groupe
+  en échec. Les petites lésions pèsent peu dans un Dice moyen : il faut les compter à part.
+\item[H2, calibration et refus] La calibration des segmentations de tumeurs n'est presque jamais mesurée. Un article (Zenk et
+  al., 2024) trouve qu'un ensemble, avec l'accord entre ses membres, détecte le mieux les échecs. P2 regarde si cela tient
+  sur un autre décalage.
+\item[H3, nnU-Net] Un article à protocole égal le place devant Swin UNETR, un autre donne l'ordre inverse
+  (tableau~\ref{tab:litterature}) ; aucun des deux ne mesure le U-Net MONAI du projet. L'écart décide du modèle de base de P4 à P6. Sans
+  gain net, le U-Net MONAI est gardé, car il s'adapte plus simplement à un encodeur partagé.
+\item[H4, transfert IRM vers scanner] L'aide est attendue surtout quand les cas manquent. Les articles lus préviennent que le
+  transfert marche moins bien quand les domaines sont éloignés : un échec est donc possible.
+\item[H5, accord des lecteurs] \lidcUnLecteur{} des nodules de LIDC n'ont été tracés que par un radiologue. L'hypothèse
+  suppose qu'ils sont plus petits et plus ambigus ; P5 doit aussi le vérifier.
+\item[H6, encodeur partagé] C'est le but d'architecture du projet. Aucun article du corpus ne le mesure à protocole égal.
+  L'hypothèse est une \emph{non-infériorité} : on demande de ne pas perdre, pas de gagner.
+\end{description}
+
+\begin{attention}[Des verdicts encore à préciser]
+H1b, H2b et H4b n'ont pas de seuil chiffré, et H5 n'a pas de taille minimale. Pour H1a, le document fixe la précision demandée
+(largeur de l'intervalle), mais pas la règle face au 0,03 : valeur moyenne, ou borne haute de l'intervalle ? Ces points
+peuvent encore être fixés avant la première mesure.
+\end{attention}
+
+% ------------------------------------------------------------------
+\section{Données et découpages}
+
+\subsection{Quatre jeux publics}
+\begin{longtable}{L{2.2cm}L{2.5cm}L{4.6cm}L{2.9cm}L{2.9cm}}
+\caption{Les jeux de données, leur rôle et leur état au 26/12/2026.}\label{tab:jeux}\\
+\toprule\textbf{Jeu} & \textbf{Image} & \textbf{Annotation, rôle} & \textbf{Licence} & \textbf{État}\\\midrule\endfirsthead
+\toprule\textbf{Jeu} & \textbf{Image} & \textbf{Annotation, rôle} & \textbf{Licence} & \textbf{État}\\\midrule\endhead
+\bottomrule\endfoot
+BraTS 2021 (copie BraTS 2023 GLI) & IRM du cerveau, 4 séquences & gliomes : nécrose, œdème, rehaussement. P1 à P4, P6 &
+CC BY-NC 4.0, non commercial & local et Drive privé\\
+MSD Brain & IRM du cerveau, 4 séquences & mêmes tumeurs, autres numéros de classe. Aucun usage seul & CC BY-SA 4.0 & local
+et Drive privé\\
+MSD Liver & scanner du foie & foie et tumeur. P4, P6 & CC BY-SA 4.0 & local ; Colab le télécharge\\
+LIDC-IDRI & scanner du thorax & nodules, jusqu'à 4 radiologues. P5 & CC BY 3.0 & \lidcImages{} scanners sur \lidcScans{}\\
+\end{longtable}
+\vspace{-0.8em}\source{docs/donnees.md, docs/data-drive.md, docs/protocoles-experimentaux.md}
+
+MSD (\emph{Medical Segmentation Decathlon}) est une collection de plusieurs organes ; deux servent ici. Ses cas de foie sont
+ceux du défi LiTS. Aucune image n'est dans le dépôt public, seulement des identifiants publics et des statistiques.
+
+\input{genere/lesions}
+Deux conséquences. D'abord, la tumeur est rare : au foie, 1 voxel sur \foieVoxelTumeur{} dans le cas médian. Un modèle qui
+répond toujours « fond » aurait une exactitude presque parfaite et serait inutile. Le Dice ignore ce fond, et l'entraînement
+tire un patch sur deux centré sur une structure annotée. Ensuite, certains cas n'ont pas la région cherchée (\bratsSansET{} cas
+BraTS sans ET, \foieSansTumeur{} foies sans tumeur) : la règle qui les note est fixée d'avance (section~\ref{sec:metriques}).
+
+\textbf{Pièges réglés dans le code.} BraTS et MSD rangent les axes différemment (orientations LPS et RAS) : tout est remis en
+RAS. Le label 1 veut dire « nécrose » dans BraTS et « œdème » dans MSD. Les volumes de foie vont de \foieCoupesMin{} à
+\foieCoupesMax{} coupes. Hors du champ du scanner, les HU sont du remplissage et sont écrêtées.
+
+\subsection{Découpages par patient}
+\input{genere/decoupages}
+La règle est 70/15/15 \textbf{par patient}, jamais par image ni par coupe ; pour BraTS, elle s'applique hors centre 18. Le
+tirage utilise la graine \graineSplit{} ; un test automatique refuse un patient présent dans deux ensembles. Le découpage BraTS
+porte l'empreinte \texttt{\empreinteSplit}, un code qui change si un seul cas bouge.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\node[boite,text width=4.2cm] (t) at (0,0) {BraTS\\\bratsCas{} cas, \bratsPatients{} patients};
+\node[boite,text width=4.4cm] (i) at (-3.4,-2) {22 autres centres\\\bratsInternes{} cas, autant de patients};
+\node[boite,text width=4.4cm,draw=non] (e) at (4.3,-2) {Centre 18 : test externe\\\bratsExterne{} cas, \bratsExternePatients{} patients};
+\node[boite,text width=2.5cm] (a) at (-6.4,-4) {Entraînement\\\bratsTrain{}};
+\node[boite,text width=2.5cm] (b) at (-3.4,-4) {Validation\\\bratsVal{}};
+\node[boite,text width=2.5cm,draw=non] (c) at (-0.4,-4) {Test interne\\\bratsTest{}};
+\node[font=\small,text=soft,text width=5.6cm,align=center] (n) at (4.3,-4) {jamais utilisé pour apprendre,\\régler ou arrêter un modèle};
+\draw[fleche] (t)--(i); \draw[fleche] (t)--(e); \draw[fleche] (i)--(a); \draw[fleche] (i)--(b); \draw[fleche] (i)--(c);
+\end{tikzpicture}
+\caption{Découpage de BraTS. En rouge, les deux ensembles de test.}\label{fig:decoupage}
+\end{figure}
+
+\subsection{Pourquoi le centre 18 en test externe}
+BraTS réunit 23 centres. Le centre 18 est le deuxième par la taille, et il n'a aucun cas dans les éditions 2017 à 2020 de BraTS,
+donc aucun dans MSD Brain ; la recherche de correspondances n'en trouve pas non plus. C'est la seule validation externe possible
+sans nouvelles données. Le prix : \bratsExternePart{} des cas quittent l'entraînement.
+\input{genere/centre}
+La tumeur médiane y est proche de celle du test interne (\wtExterne{} contre \wtTest{} mL pour WT),
+mais le cœur tumoral y est plus petit (\tcExterne{} contre \tcTest{} mL pour TC). Selon le document des protocoles, un écart de
+score tiendrait donc surtout au centre, moins au mélange des cas. Deux réserves :
+\begin{itemize}[nosep]
+\item les annotations du centre 18 peuvent aussi avoir été faites autrement ; l'écart ne désignera pas le seul appareil ;
+\item le test interne ne contient que \testSansET{} cas sans ET, et le centre 18 n'en a que \externeSansET{}. Le sous-groupe « ET absent »,
+  prévu dans P1, sera donc trop petit pour conclure.
+\end{itemize}
+
+\subsection{La fuite entre MSD Brain et BraTS}\label{sec:fuite}
+MSD Brain reprend des examens de BraTS 2016 et 2017 sous de nouveaux noms, sans table publiée. Le projet a comparé toutes les
+paires d'images. La \emph{corrélation} $r$ vaut 1 pour deux images identiques.
+\input{genere/liens}
+\textbf{Lecture.} \fuiteLies{} cas MSD Brain sur \msdBrainCas{} (\fuiteLiesPart{}) sont reliés directement à un patient de BraTS, et
+\fuiteExamens{} cas de BraTS sont le même examen qu'un cas MSD. Entre deux patients BraTS différents (\fuiteCouples{} couples),
+$r$ ne dépasse jamais \fuiteRMax{} : le seuil de 0,95 ne crée donc pas de faux lien parmi eux. Le document ne dit pas si ce seuil
+était fixé avant ce contrôle.
+
+\textbf{Limite.} La méthode manque les examens éloignés dans le temps : deux examens d'un même patient BraTS ont un $r$ de
+\fuiteRSecondMin{} à \fuiteRSecondMax{} seulement. Les \fuiteAbsents{} cas « sans correspondant » ne sont donc pas prouvés
+indépendants.
+
+\textbf{Décision.} Les deux jeux ne se mélangent pas et aucun ne teste l'autre. Dans BraTS, \bratsAlignes{} patients suivent
+l'ensemble de leurs cas MSD.
+
+\input{genere/fuite}
+MSD Brain fuit aussi en lui-même. \fuitePlusieurs{} patients y ont plusieurs cas, et \fuiteInterne{} sur \fuiteSujets{} tombent dans
+plusieurs ensembles. Le découpage a été laissé tel quel le 23/12, car aucun protocole n'utilise MSD Brain seul.
+\textbf{Conséquence : aucun score obtenu sur MSD Brain seul ne peut servir de résultat.}
+
+\subsection{LIDC : une vérité qui dépend des lecteurs}
+LIDC compte \lidcNodules{} nodules, de \lidcDiametre{} mm de diamètre médian, et \lidcSansNodule{} scans sans nodule. Ces
+statistiques viennent de la base d'annotations, pas des images. Exiger trois lecteurs au lieu d'un retire près de la moitié des
+nodules : deux études sur LIDC ne se comparent pas si elles n'ont pas choisi la même vérité
+(tableau~\ref{tab:lidc}).
+\needspace{14\baselineskip}
+\input{genere/lidc}
+
+% ------------------------------------------------------------------
+\section{Modèles et entraînements}
+
+\subsection{Ce qui est prévu}
+\textbf{3D U-Net (P1).} Entrée à quatre canaux (les quatre séquences), sortie à quatre classes. Perte : Dice et entropie croisée
+additionnées. Optimiseur AdamW, taux d'apprentissage qui descend en cosinus. Chaque séquence est normalisée sur ses voxels non
+nuls ; les patchs sont retournés au hasard. Le meilleur modèle est choisi sur la validation, jamais sur un test. Trois graines
+(0, 1, 2), même découpage. Les trois modèles formeront l'ensemble de P2.
+
+\textbf{nnU-Net (P3).} Version 2.9.2, configuration 3D pleine résolution, même découpage imposé, même code
+d'évaluation. Le protocole demande trois graines, mais le notebook précise que nnU-Net ne permet pas de choisir la graine : ce seront
+trois répétitions au hasard non fixé. Il apprend directement les trois régions, alors que le U-Net apprend les classes, regroupées ensuite.
+
+\textbf{Machine et durée.} Google Colab payant, avec carte graphique. Les durées suivantes sont des \textbf{estimations non
+mesurées} : 10 à 20 heures par graine pour P1, 1 à 3 jours par entraînement nnU-Net complet. Les deux premières epochs de P1
+serviront à les corriger et à fixer la taille des patchs.
+
+\input{genere/reglages}
+
+\subsection{Ce qui a tourné}
+Seulement les trois essais de chaîne, sur processeur, avec des réseaux réduits. Aucun n'a tourné sur carte graphique ni sur Colab.
+
+% ------------------------------------------------------------------
+\section{Mesures et protocole d'évaluation}\label{sec:metriques}
+
+\begin{longtable}{L{3.3cm}L{7.3cm}L{5cm}}
+\caption{Les métriques : sens et raison du choix.}\label{tab:metriques}\\
+\toprule\textbf{Métrique} & \textbf{Ce qu'elle dit} & \textbf{Pourquoi elle est là}\\\midrule\endfirsthead
+\toprule\textbf{Métrique} & \textbf{Ce qu'elle dit} & \textbf{Pourquoi elle est là}\\\midrule\endhead
+\bottomrule\endfoot
+Dice (0 à 1) & Recouvrement entre masque prédit et vérité : deux fois la partie commune, divisée par la somme des deux volumes.
+1 : identiques & Métrique commune des articles ; insensible à l'énorme fond vide\\
+HD95 (mm) & Distance entre les deux contours, dépassée par 5\,\% des points seulement & Voit un contour faux que le Dice
+pardonne\\
+Sensibilité par lésion & Part des lésions trouvées. Trouvée : au moins 10\,\% de son volume couvert. Par taille : moins de 1,
+1 à 10, plus de 10 mL & Manquer une petite lésion ne se voit pas dans le Dice\\
+Faux positifs par cas & Taches prédites qui ne touchent aucune lésion & Sans elle, tout colorier donnerait une sensibilité
+parfaite\\
+ECE, Brier (0 : idéal) & ECE : écart entre confiance annoncée et taux de bonnes réponses. Brier : erreur sur les probabilités &
+Jugent la calibration (P2)\\
+AURC & Risque moyen quand on écarte d'abord les cas douteux. Plus bas : le doute repère mieux les échecs & Juge la règle de
+refus (P2)\\
+FROC & Sensibilité à 0,5, 1, 2, 4 et 8 faux positifs par scan & Juge la détection des nodules (P5)\\
+\end{longtable}
+\vspace{-0.8em}\source{docs/protocoles-experimentaux.md, section 4 ; src/onco/eval.py ; src/onco/froc.py}
+
+\textbf{Règles fixées d'avance.}
+\begin{itemize}[nosep]
+\item Région absente de la vérité et de la prédiction : Dice de 1. Absente d'un seul côté : Dice de 0. Ces cas sont aussi donnés
+  à part.
+\item Une lésion est un groupe de voxels qui se touchent, d'au moins 10 voxels.
+\item La calibration se calcule dans une boîte autour de la vérité et de la prédiction, sinon le fond, facile, dominerait.
+\item Intervalles à 95\,\% par bootstrap sur les cas, \pUnBoot{} tirages.
+\item Mémoire et temps de calcul sont notés pour chaque entraînement.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Expériences et résultats}
+
+\subsection{Essais de chaîne : la chaîne fonctionne}\label{sec:essais}
+\textbf{Question.} Le code va-t-il du fichier d'image au tableau de scores, avec arrêt et reprise ? \textbf{Méthode.} 4 cas par
+ensemble, 1 ou 2 epochs, processeur, une graine. Les essais L1 et L4 s'arrêtent après la première epoch, puis reprennent. Seul L4
+va jusqu'à l'évaluation sur les dossiers de test.
+
+\input{genere/essais}
+\textbf{Lecture.} Fichiers lus, perte calculée, points de sauvegarde et historique écrits : la chaîne est vérifiée. Rien d'autre
+n'est mesuré. L'essai L4 a 2 epochs et une validation toutes les 5 : elle n'a donc jamais eu lieu, et l'évaluation a pris le
+dernier modèle faute de « meilleur modèle ». Sa première epoch est bien plus longue que la seconde ; la raison n'est pas écrite.
+
+\input{genere/evaluation}
+\textbf{Lecture.} Ce tableau montre pourquoi une métrique seule trompe. La sensibilité par lésion vaut \essaiSensibilite{}, mais
+le modèle colorie \essaiVolPredit{} mL là où la tumeur en fait \essaiVolVrai{} : il trouve tout parce qu'il colorie environ
+la moitié du volume. Le Dice (\essaiDiceTest{}) et les \essaiFP{} faux positifs par cas le disent aussitôt. L'évaluation réagit
+donc comme attendu face à un modèle presque non entraîné.
+
+\begin{attention}[Les cas des essais BraTS viennent du centre 18]
+Les deux essais BraTS utilisent un petit découpage à part, fait de \essaisCasBrats{} cas aux premiers numéros de BraTS,
+car le découpage définitif n'était pas encore fixé. Dans ce dernier, ces \essaisCasCentre{} cas sont tous au centre 18. Deux
+conséquences : les colonnes « test »
+et « test externe » du tableau~\ref{tab:evaluation} ne comparent \emph{pas} deux centres ; et ces modèles ont appris sur des cas du
+futur test externe. P1 doit partir de poids neufs. Aucun des documents lus ne signale ce point.
+\end{attention}
+
+\subsection{Correspondance entre jeux : la seule expérience complète}
+La recherche de patients communs (section~\ref{sec:fuite}) est à ce jour la seule expérience complète. Son résultat est négatif pour
+MSD Brain, qui perd tout usage comme test, et positif pour le centre 18, dont aucun patient ne ressort parmi ceux de MSD.
+
+\subsection{Les six protocoles}
+Aucun n'a commencé. Pour chacun : la question, la méthode, puis ce qui l'arrêterait. Les critères de succès sont au
+tableau~\ref{tab:hypotheses}.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\node[boite,text width=2.5cm,draw=incertain] (c) at (0,0) {Session Colab\\(L5)};
+\node[boite,text width=2.9cm] (p1) at (3.8,0) {P1 : U-Net,\\centre non vu};
+\node[boite,text width=2.9cm] (p2) at (8,1.7) {P2 : calibration\\et refus};
+\node[boite,text width=2.9cm] (p3) at (8,0) {P3 : contre\\nnU-Net};
+\node[boite,text width=2.9cm] (p4) at (8,-1.7) {P4 : transfert\\IRM vers CT};
+\node[boite,text width=2.9cm] (p6) at (12.4,-0.85) {P6 : encodeur\\partagé};
+\node[boite,text width=2.5cm,draw=incertain] (l) at (0,-3.4) {Images LIDC,\\lieu de calcul};
+\node[boite,text width=2.9cm] (p5) at (3.8,-3.4) {P5 : accord\\des lecteurs};
+\draw[fleche] (c)--(p1); \draw[fleche] (p1.east)--(p2.west); \draw[fleche] (p1)--(p3); \draw[fleche] (p1.east)--(p4.west);
+\draw[fleche] (p3.east)--(p6.west); \draw[fleche] (p4.east)--(p6.west); \draw[fleche] (l)--(p5);
+\end{tikzpicture}
+\caption{Plan d'expérience. En jaune, ce qui bloque aujourd'hui. P1 commande tout sauf P5.}\label{fig:plan}
+\end{figure}
+
+\paragraph{P1 : un segmenteur de référence, testé sur un centre non vu.}
+\emph{Question} : perd-il en Dice et en sensibilité au centre 18 ? \emph{Méthode} : 3D U-Net, \bratsTrain{} cas d'entraînement,
+trois graines, puis mesure sur le test interne et le centre 18. \emph{Arrêt} : sous 0,80 de Dice moyen interne, tous les protocoles
+suivants s'arrêtent et l'on cherche un défaut de données. Ce seuil est un garde-fou, pas un résultat attendu.
+
+\paragraph{P2 : calibration et refus.}
+\emph{Question} : trois modèles ensemble sont-ils mieux calibrés qu'un seul, et la règle de refus tient-elle au centre 18 ?
+\emph{Méthode} : modèle seul, modèle seul recalé par \emph{température} (un nombre réglé sur la validation qui corrige la
+confiance), ensemble. Presque sans calcul en plus : les modèles sont ceux de P1. \emph{Arrêt} : si les trois modèles sont presque
+identiques (Dice entre eux au-dessus de 0,98 pour 95\,\% des cas), l'ensemble est trop peu divers pour conclure.
+
+\paragraph{P3 : U-Net MONAI contre nnU-Net.}
+\emph{Question} : lequel sert de base à la suite ? \emph{Méthode} : même découpage, mêmes tests, même code d'évaluation,
+trois graines (répétitions pour nnU-Net). \emph{Arrêt} : nnU-Net sous 0,88 de Dice moyen interne signale une erreur de conversion des données.
+
+\paragraph{P4 : transfert de l'IRM vers le scanner.}
+\emph{Question} : l'encodeur appris sur le cerveau aide-t-il pour le foie, surtout avec peu de cas ? \emph{Méthode} : deux départs
+(BraTS ou zéro), trois quantités de données (25, 50, 100\,\%), 5 plis, trois graines, soit 90 entraînements courts sur les
+\foieTrainVal{} cas d'entraînement et de validation. Les \foieTest{} cas de test servent une seule fois, à la fin. Une version
+réduite est permise si elle est annoncée avant la mesure. \emph{Arrêt} : sans gain à 25 ni à 50\,\%, le transfert direct est
+abandonné et P6 passe à des adaptateurs, petits modules propres à chaque type d'image.
+
+\paragraph{P5 : LIDC et l'accord des lecteurs.}
+\emph{Question} : de combien la sensibilité change-t-elle selon la vérité choisie ? \emph{Méthode} : un seul réglage d'entraînement,
+trois graines ; seule la vérité du test change. \emph{Arrêt} : moins de 900 scans convertis sans défaut. \emph{État} : bloqué,
+\lidcImages{} scanners présents.
+
+\paragraph{P6 : un encodeur partagé.}
+\emph{Question} : un encodeur commun, avec une tête par cancer, fait-il au moins aussi bien que les spécialistes à calcul égal ?
+\emph{Méthode} : BraTS et MSD Liver à tour de rôle, puis LIDC. \emph{Arrêt} : une tâche perd plus de 0,03 avec un intervalle sans 0.
+Le plus coûteux : il passe après P1, P3 et P4.
+
+\subsection{Tableau des résultats attendus}
+\begin{attention}[Ce tableau est vide exprès]
+Il fixe la forme des résultats à venir. Les seuils sont ceux des protocoles ; aucune valeur n'est une prévision.
+\end{attention}
+{\small
+\begin{longtable}{L{0.8cm}L{6.3cm}L{3.5cm}L{1.9cm}L{1.9cm}}
+\caption{Résultats à produire. Toutes les mesures se donnent avec leur intervalle à 95\,\%.}\label{tab:attendus}\\
+\toprule & \textbf{Mesure} & \textbf{Seuil fixé} & \textbf{Test interne} & \textbf{Centre 18}\\\midrule\endfirsthead
+\toprule & \textbf{Mesure} & \textbf{Seuil fixé} & \textbf{Test interne} & \textbf{Centre 18}\\\midrule\endhead
+\bottomrule\endfoot
+P1 & Dice moyen, 3D U-Net & au moins 0,85 en interne & \amesurer & \amesurer\\
+P1 & Dice WT, TC, ET ; HD95 & aucun & \amesurer & \amesurer\\
+P1 & Écart de Dice interne moins externe & largeur sous 0,04 & \multicolumn{2}{c}{\amesurer}\\
+P1 & Sensibilité par classe de volume, faux positifs & aucun & \amesurer & \amesurer\\
+P2 & ECE : modèle seul, avec température, ensemble & baisse, intervalle sans 0 & \amesurer & \amesurer\\
+P2 & Part de cas gardés par la règle de refus & au moins 85\,\% au centre 18 & \amesurer & \amesurer\\
+P2 & AURC des deux scores de doute & aucun & \amesurer & \amesurer\\
+P3 & Dice moyen, nnU-Net moins U-Net & au moins 0,01 & \amesurer & \amesurer\\\midrule
+P4 & Gain de Dice tumeur à 25, 50 et 100\,\% (foie) & au moins 0,02 à 25\,\% & \amesurer & sans objet\\
+P5 & Sensibilité à 2 faux positifs, 1 contre 3 lecteurs (poumon) & aucun & \amesurer & sans objet\\
+P6 & Écart au spécialiste, par tâche & borne basse au-dessus de $-$0,01 & \amesurer & \amesurer{} (BraTS)\\
+\end{longtable}
+\vspace{-0.8em}\source{docs/protocoles-experimentaux.md, section 4}\par}
+
+\needspace{12\baselineskip}
+\subsection{État des lots de travail}
+{\small
+\begin{longtable}{L{0.8cm}L{4.7cm}L{1.7cm}L{7.9cm}}
+\caption{Lots L1 à L10 au 26/12/2026.}\label{tab:lots}\\
+\toprule\textbf{Lot} & \textbf{Contenu} & \textbf{État} & \textbf{Détail}\\\midrule\endfirsthead
+\toprule\textbf{Lot} & \textbf{Contenu} & \textbf{État} & \textbf{Détail}\\\midrule\endhead
+\bottomrule\endfoot
+L1 & Chargeur BraTS & \fait & essai réel sur 4 cas par ensemble\\
+L2 & Correspondance, découpage BraTS & \fait & découpage figé et versionné\\
+L3 & Évaluation & \fait & testée sur masques synthétiques, puis dans l'essai L4\\
+L4 & Configuration P1, inférence & \fait & essai réel sur 4 cas par ensemble\\
+L5 & BraTS sur Colab & \partiel & archive sur le Drive ; il manque la session Colab avec reprise\\
+L6 & Entraînements P1, analyse P1 et P2 & \afaire & attend L5\\
+L7 & nnU-Net (P3) & \partiel & code écrit, vérifié sur cas synthétiques ; l'epoch réelle sur Colab, demandée par le critère de
+fin, manque\\
+L8 & Transfert (P4) & \afaire & attend L6\\
+L9 & LIDC (P5) & \partiel & code FROC écrit, vérifié sur cas synthétiques ; aucune mesure réelle\\
+L10 & Encodeur partagé (P6) & \afaire & attend L6, L7 et L8\\
+\end{longtable}
+\vspace{-0.8em}\source{docs/protocoles-experimentaux.md, sections 2 et 5 ; docs/taches.md}\par}
+
+Le document des protocoles note \testsPassent{} tests automatiques réussis le 23/12, avant l'ajout de ceux des lots. Ils n'ont pas
+été relancés pour ce rapport.
+
+% ------------------------------------------------------------------
+\section{Limites}
+
+\textbf{Limites actuelles}
+\begin{itemize}[nosep]
+\item \textbf{Aucun résultat de modèle.} Rien ne permet de dire que l'approche marche, même à peu près.
+\item \textbf{Rien n'a tourné sur carte graphique.} Durées, mémoire et taille des patchs sont des estimations.
+\item \textbf{LIDC est presque absent} : P5 ne peut pas commencer.
+\end{itemize}
+
+\textbf{Limites qui resteront après les mesures}
+\begin{itemize}[nosep]
+\item \textbf{Un seul centre externe.} Le centre 18 est un décalage parmi d'autres. Un bon score n'y garantit rien ailleurs.
+\item \textbf{Des examens répétés au centre 18.} Ses \bratsExterne{} cas viennent de \bratsExternePatients{} patients : il y a
+  \bratsExterneSeconds{} seconds examens. Le bootstrap prévu tire des cas ; deux examens d'un même patient ne sont pas
+  indépendants, donc l'intervalle risque d'être un peu trop étroit. Tirer des patients réglerait ce point. C'est une remarque de
+  ce rapport, pas une règle du protocole.
+\item \textbf{Une vérité imparfaite.} Pour BraTS, l'accord entre annotateurs ne peut pas être évalué. Pour le foie, deux lecteurs ne
+  sont d'accord qu'en partie (tableau~\ref{tab:litterature}).
+\item \textbf{Un petit test au foie} : \foieTest{} patients. Un écart de moins de quelques points n'y sera pas démontrable.
+\item \textbf{Des doublons peut-être manqués} entre MSD Brain et BraTS, pour les examens éloignés dans le temps.
+\item \textbf{Un usage non commercial} : la licence de BraTS l'impose.
+\item \textbf{Aucun stade dans les données} : rien ne sera dit sur T, N, M.
+\end{itemize}
+
+\textbf{Écarts entre les documents du projet.} Dans chaque cas, ce rapport suit la source la plus récente.
+\begin{itemize}[nosep]
+\item \nolinkurl{docs/taches.md} s'ouvre par « Rien n'est commencé », puis liste des tâches faites.
+\item \nolinkurl{docs/donnees.md} annonce encore les deux jeux MSD « en file de calcul » dans son tableau ; ils sont là depuis le
+  22/12.
+\item \nolinkurl{docs/rapports/phase-1.md} dit que BraTS n'est pas sur le Drive ; l'archive y est depuis le 23/12.
+\item L'historique git dit « L7 et L9 faits » ; seul leur code l'est.
+\item Le protocole P3 prévoit trois graines pour nnU-Net ; son notebook dit que la graine ne se choisit pas.
+\item \nolinkurl{docs/protocoles-experimentaux.md} donne 87 s pour l'epoch de T19d. C'est la durée du notebook entier, selon
+  \nolinkurl{docs/rapports/phase-1.md} ; l'epoch seule a pris \dureeTdixNeuf{} s.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Orientation}
+
+\subsection{Décisions prises}
+\begin{longtable}{L{4.6cm}L{6.6cm}L{4.4cm}}
+\caption{Décisions et raisons écrites dans les documents.}\label{tab:decisions}\\
+\toprule\textbf{Décision} & \textbf{Raison} & \textbf{Option écartée}\\\midrule\endfirsthead
+\toprule\textbf{Décision} & \textbf{Raison} & \textbf{Option écartée}\\\midrule\endhead
+\bottomrule\endfoot
+Segmentation et détection avant le stade & ordre recommandé par le cadrage ; aucun jeu présent n'a de stade & tout en parallèle, ou
+le stade d'abord\\
+Encodeur partagé, une tête par cancer & voie recommandée par le cadrage ; raison détaillée non écrite & modèles séparés, ou un seul
+modèle général\\
+Centre 18 en test externe (23/12) & seule validation externe sans nouvelles données ; aucun patient commun avec MSD Brain & tout BraTS
+en 70/15/15\\
+BraTS sur Colab par le Drive privé (23/12) & aucun jeton d'accès sur Colab, licence respectée & téléchargement à chaque session\\
+Colab payant d'emblée (23/12) & raison non écrite ; effet noté : trois graines partout, nnU-Net compris & Colab gratuit d'abord\\
+Fuite interne de MSD Brain laissée (23/12) & aucun protocole n'utilise ce jeu seul & refaire les deux découpages\\
+LIDC hors Colab (22/12) & trop gros pour la place libre du Drive & version réduite, ou plus d'espace\\
+\end{longtable}
+\vspace{-0.8em}\source{docs/protocoles-experimentaux.md, section 6 ; docs/cadrage.md ; docs/taches.md}
+
+\subsection{Ce qui vient ensuite}
+\begin{enumerate}[nosep]
+\item \textbf{Avant la première mesure} : écrire la règle de verdict de H1a et un seuil pour H1b, H2b et H4b ; dire si le
+  bootstrap tire des cas ou des patients au centre 18. (Proposition de ce rapport.)
+\item \textbf{Session Colab} (responsable) : ouvrir le notebook avec carte graphique, interrompre, reprendre.
+\item \textbf{Deux epochs de P1} : mesurer temps et mémoire, corriger les réglages.
+\item \textbf{P1 à trois graines}, puis P2 sans nouvel entraînement.
+\item \textbf{P3}, qui choisit la base, puis \textbf{P4} et \textbf{P6}.
+\item En parallèle, quand la connexion le permet : télécharger LIDC et choisir où l'entraîner, pour P5.
+\end{enumerate}
+
+\subsection{Ce qui ferait changer le plan}
+\begin{itemize}[nosep]
+\item P1 sous 0,80 de Dice moyen interne : tout s'arrête, on cherche le défaut.
+\item P1 entre 0,80 et 0,85 : la chaîne n'est pas validée, sans être en arrêt. Le document ne dit pas quoi faire.
+\item nnU-Net devant d'au moins 0,01, de façon démontrée : il devient la base de P4 à P6.
+\item Aucun gain de transfert à 25 ni à 50\,\% : P6 utilise des adaptateurs par type d'image.
+\item Coût mesuré trop élevé : version réduite de P4 ou nnU-Net court, annoncés avant la mesure.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Journal des versions}
+\begin{tabularx}{\linewidth}{l Y}
+\toprule\textbf{Date} & \textbf{Ce qui change}\\\midrule
+01/01/2027 & Première version. État du projet au 26/12/2026 : aucun entraînement, protocoles fixés, données prêtes sauf LIDC.\\
+\bottomrule
+\end{tabularx}
+
+\appendix
+\section{Source de chaque tableau}
+Les tableaux marqués « calculé » sont écrits par \nolinkurl{tableaux.py}, qui s'arrête si un fichier manque ou si un
+nouveau run apparaît dans \nolinkurl{experiments/}. Les autres résument un document.
+
+{\small
+\begin{longtable}{L{1.5cm}L{1.9cm}L{11.8cm}}
+\caption{Origine des tableaux.}\\
+\toprule\textbf{Tableau} & \textbf{Type} & \textbf{Source}\\\midrule\endfirsthead
+\toprule\textbf{Tableau} & \textbf{Type} & \textbf{Source}\\\midrule\endhead
+\bottomrule\endfoot
+\ref{tab:litterature} & calculé & \nolinkurl{docs/protocoles-experimentaux.md}\\
+\ref{tab:etapes} & résumé & historique git, \nolinkurl{docs/taches.md}, \nolinkurl{docs/rapports/phase-1.md}\\
+\ref{tab:hypotheses}, \ref{tab:attendus} & résumé & \nolinkurl{docs/protocoles-experimentaux.md}, section 4\\
+\ref{tab:jeux} & résumé & \nolinkurl{docs/donnees.md}, \nolinkurl{docs/data-drive.md}\\
+\ref{tab:lesions} & calculé & \nolinkurl{data/stats/*_cases.csv} (hors git)\\
+\ref{tab:decoupages} & calculé & \nolinkurl{data/splits/*.json}\\
+\ref{tab:centre} & calculé & \nolinkurl{data/splits/brats2021.csv}, \nolinkurl{data/stats/brats2021_cases.csv} (hors git)\\
+\ref{tab:liens}, \ref{tab:fuite} & calculé & \nolinkurl{data/splits/correspondance/}\\
+\ref{tab:lidc} & calculé & \nolinkurl{docs/stats/lidc.md}\\
+\ref{tab:reglages} & calculé & \nolinkurl{configs/brats_unet.yaml}, \nolinkurl{experiments/*/config.yaml} (hors git)\\
+\ref{tab:metriques} & résumé & \nolinkurl{docs/protocoles-experimentaux.md}, \nolinkurl{src/onco/eval.py}, \nolinkurl{src/onco/froc.py}\\
+\ref{tab:essais}, \ref{tab:evaluation} & calculé & \nolinkurl{experiments/} (hors git)\\
+\ref{tab:lots}, \ref{tab:decisions} & résumé & \nolinkurl{docs/protocoles-experimentaux.md}, \nolinkurl{docs/taches.md}, \nolinkurl{docs/cadrage.md}\\
+\end{longtable}\par}
+
+\newpage
+\section{Remerciements et citations des données}
+Les conditions de BraTS imposent la phrase suivante : \emph{Data used in this publication were obtained as part of the Brain Tumor
+Segmentation (BraTS) Challenge project through Synapse ID: syn51156910.}
+\begin{itemize}[nosep]
+\item Baid et al., 2021. \emph{The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic
+  Classification}, arXiv:2107.02314.
+\item Menze et al., 2015. \emph{The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS)}, IEEE TMI 34(10),
+  DOI 10.1109/TMI.2014.2377694.
+\item Bakas et al., 2017. \emph{Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and
+  radiomic features}, Scientific Data 4:170117, DOI 10.1038/sdata.2017.117.
+\item Bakas et al., 2017. Segmentations des collections TCGA-GBM et TCGA-LGG, TCIA, DOI 10.7937/K9/TCIA.2017.KLXWJJ1Q et
+  10.7937/K9/TCIA.2017.GJQ7R0EF.
+\item Simpson et al., 2019. \emph{A large annotated medical image dataset for the development and evaluation of segmentation
+  algorithms} (MSD), arXiv:1902.09063. Jeu consulté le 22/12/2026 sur \nolinkurl{registry.opendata.aws/msd}.
+\item Armato III et al., 2015. \emph{Data From LIDC-IDRI}, TCIA, DOI 10.7937/K9/TCIA.2015.LO9QL9SX.
+\end{itemize}
+\end{document}

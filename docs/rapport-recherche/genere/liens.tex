@@ -1,0 +1,17 @@
+{\small
+\begin{longtable}{L{4.6cm}L{6.2cm}rr}
+\caption{Recherche de chaque cas MSD Brain dans BraTS. $r$ : corrélation entre les deux images FLAIR.}\label{tab:liens}\\
+\toprule
+\textbf{Lien avec BraTS} & \textbf{Règle} & \textbf{Cas MSD Brain} & \textbf{Part} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Lien avec BraTS} & \textbf{Règle} & \textbf{Cas MSD Brain} & \textbf{Part} \\
+\midrule\endhead
+\bottomrule\endfoot
+même examen, même masque & $r \geq 0{,}999$, mêmes voxels par label & 211 & 43{,}6\,\% \\
+même examen, masque repris & $r \geq 0{,}999$, masque différent & 167 & 34{,}5\,\% \\
+même patient, autre examen & $0{,}95 \leq r < 0{,}999$ & 9 & 1{,}9\,\% \\
+ambigu, lien non retenu & $0{,}93 \leq r < 0{,}95$ & 9 & 1{,}9\,\% \\
+pas de correspondant trouvé & $r < 0{,}93$ & 88 & 18{,}2\,\% \\
+\end{longtable}
+\vspace{-0.8em}\source{data/splits/correspondance/msd_brain_brats2021.json}\par}

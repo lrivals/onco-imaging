@@ -1,0 +1,18 @@
+{\small
+\begin{longtable}{llrrrr}
+\caption{Taille et rareté des tumeurs. « 1 voxel sur N » : part du volume occupée par la région, médiane des cas où elle existe. Volume médian : sur tous les cas. LIDC n'y est pas : ses images manquent encore.}\label{tab:lesions}\\
+\toprule
+\textbf{Jeu} & \textbf{Région} & \textbf{Cas} & \textbf{Volume médian (mL)} & \textbf{1 voxel sur} & \textbf{Cas sans la région} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Jeu} & \textbf{Région} & \textbf{Cas} & \textbf{Volume médian (mL)} & \textbf{1 voxel sur} & \textbf{Cas sans la région} \\
+\midrule\endhead
+\bottomrule\endfoot
+BraTS 2021 & tumeur entière (WT) & 1\,251 & 89{,}3 & 100 & 0 \\
+BraTS 2021 & cœur tumoral (TC) & 1\,251 & 28{,}3 & 314 & 6 \\
+BraTS 2021 & tumeur rehaussée (ET) & 1\,251 & 17{,}3 & 496 & 33 \\
+MSD Brain & tumeur entière (WT) & 484 & 94{,}2 & 95 & 0 \\
+MSD Brain & tumeur rehaussée (ET) & 484 & 14{,}9 & 582 & 12 \\
+MSD Liver & tumeur du foie & 131 & 14{,}4 & 4\,345 & 13 \\
+\end{longtable}
+\vspace{-0.8em}\source{data/stats/brats2021_cases.csv, msd_brain_cases.csv, msd_liver_cases.csv (hors git)}\par}
