@@ -1,0 +1,25 @@
+{\small
+\begin{longtable}{llrrr}
+\caption{Découpages par patient, fixés avant tout vrai entraînement (celui de BraTS, après les essais). MSD ne publie pas d'identifiant de patient : un cas y est compté comme un patient, ce qui est faux pour une partie de MSD Brain (tableau~\ref{tab:fuite}).}\label{tab:decoupages}\\
+\toprule
+\textbf{Jeu} & \textbf{Ensemble} & \textbf{Patients} & \textbf{Cas} & \textbf{Part des cas} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Jeu} & \textbf{Ensemble} & \textbf{Patients} & \textbf{Cas} & \textbf{Part des cas} \\
+\midrule\endhead
+\bottomrule\endfoot
+BraTS 2021 & entraînement & 608 & 608 & 48{,}6\,\% \\
+BraTS 2021 & validation & 131 & 131 & 10{,}5\,\% \\
+BraTS 2021 & test interne & 130 & 130 & 10{,}4\,\% \\
+BraTS 2021 & test externe (centre 18) & 264 & 382 & 30{,}5\,\% \\
+MSD Brain & entraînement & 339 & 339 & 70{,}0\,\% \\
+MSD Brain & validation & 73 & 73 & 15{,}1\,\% \\
+MSD Brain & test interne & 72 & 72 & 14{,}9\,\% \\
+MSD Liver & entraînement & 92 & 92 & 70{,}2\,\% \\
+MSD Liver & validation & 20 & 20 & 15{,}3\,\% \\
+MSD Liver & test interne & 19 & 19 & 14{,}5\,\% \\
+LIDC-IDRI & entraînement & 708 & 711 & 69{,}8\,\% \\
+LIDC-IDRI & validation & 151 & 155 & 15{,}2\,\% \\
+LIDC-IDRI & test interne & 151 & 152 & 14{,}9\,\% \\
+\end{longtable}
+\vspace{-0.8em}\source{data/splits/brats2021.json, msd_brain.json, msd_liver.json, lidc.json}\par}

@@ -1,0 +1,20 @@
+{\footnotesize
+\begin{longtable}{L{3.6cm}L{3.3cm}L{2.5cm}L{2.5cm}L{2.9cm}}
+\caption{Réglages prévus pour P1, face à ceux des trois essais de chaîne. Les essais sont bien plus petits : ils ne disent rien du modèle prévu.}\label{tab:reglages}\\
+\toprule
+\textbf{Réglage} & \textbf{Prévu pour P1} & \textbf{Essai T19d} & \textbf{Essai L1} & \textbf{Essai L4} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Réglage} & \textbf{Prévu pour P1} & \textbf{Essai T19d} & \textbf{Essai L1} & \textbf{Essai L4} \\
+\midrule\endhead
+\bottomrule\endfoot
+canaux par niveau & 32, 64, 128, 256, 320 & 8, 16, 32 & 8, 16, 32 & 8, 16, 32, 64, 128 \\
+taille du patch (voxels) & 128, 128, 128 & 32, 32, 32 & 32, 32, 32 & 64, 64, 64 \\
+epochs & 200 & 1 & 2 & 2 \\
+volumes par pas & 1 & 2 & 2 & 1 \\
+patchs par volume & 2 & 2 & 2 & 2 \\
+taux de départ & 0{,}0003 & 0{,}001 & 0{,}001 & 0{,}0003 \\
+validation tous les (epochs) & 5 & 1 & 1 & 5 \\
+cas par ensemble & tous & 4 & 4 & 4 \\
+\end{longtable}
+\vspace{-0.8em}\source{configs/brats_unet.yaml ; experiments/*/config.yaml (hors git)}\par}

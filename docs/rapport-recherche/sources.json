@@ -1,0 +1,28 @@
+{
+  "depot": [
+    "data/splits/*.csv",
+    "data/splits/*.json",
+    "data/splits/correspondance/sujets.csv",
+    "data/splits/correspondance/msd_brain_brats2021.json",
+    "docs/stats/lidc.md",
+    "configs/brats_unet.yaml",
+    "docs/protocoles-experimentaux.md",
+    "docs/taches.md",
+    "docs/cadrage.md",
+    "docs/donnees.md",
+    "docs/data-drive.md",
+    "docs/correspondance-msd-brats.md",
+    "docs/rapports/*.md"
+  ],
+  "donnees": [
+    "experiments/*/summary.json",
+    "experiments/*/run.json",
+    "experiments/*/history.csv",
+    "experiments/*/config.yaml",
+    "experiments/*/split.csv",
+    "experiments/*/eval/*/summary.json",
+    "experiments/*/eval/*/per_case.csv",
+    "experiments/*/eval/*.csv",
+    "data/stats/*_cases.csv"
+  ]
+}
